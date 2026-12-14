@@ -15,6 +15,7 @@ import java.io.OutputStream
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipEntry
@@ -127,6 +128,17 @@ class Store(context: Context, dbName: String = "wuji.db") :
     fun moments(id: Long): List<Moment> = allMoments(id).use { rows ->
         buildList {
             while (rows.moveToNext()) add(Moment(rows.getLong(0), id, rows.getLong(1), rows.getString(2)))
+        }
+    }
+
+    fun monthMoments(month: YearMonth): List<Moment> = readableDatabase.rawQuery(
+        "SELECT id,itemId,day,body FROM moments WHERE day BETWEEN ? AND ?",
+        arrayOf(month.atDay(1).toEpochDay().toString(), month.atEndOfMonth().toEpochDay().toString())
+    ).use { rows ->
+        buildList {
+            while (rows.moveToNext()) {
+                add(Moment(rows.getLong(0), rows.getLong(1), rows.getLong(2), rows.getString(3)))
+            }
         }
     }
 

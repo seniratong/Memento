@@ -4,6 +4,16 @@ enum class PieceOrder(val label: String) {
     Recent("最近收录"), Price("价格从高到低"), Oldest("持有最久"), Name("名称排序")
 }
 
+internal enum class PhotoFilter(val label: String) {
+    All("不限照片"), WithPhoto("有照片"), WithoutPhoto("无照片");
+
+    fun applyTo(items: List<Item>): List<Item> = when (this) {
+        All -> items
+        WithPhoto -> items.filterNot { it.photo.isNullOrBlank() }
+        WithoutPhoto -> items.filter { it.photo.isNullOrBlank() }
+    }
+}
+
 private val separators = Regex("""[\s　]+""")
 
 /** A null place selects everything, an empty place selects unassigned items. */
