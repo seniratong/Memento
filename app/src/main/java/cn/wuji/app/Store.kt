@@ -74,7 +74,8 @@ private fun Moment.validate() {
 }
 
 // IDs are local to the phone. The separate immutable keys survive backup and restore.
-class Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "wuji.db", null, 1) {
+class Store(context: Context, dbName: String = "wuji.db") :
+    SQLiteOpenHelper(context.applicationContext, dbName, null, 1) {
     private val photos = File(context.filesDir, "photos")
 
     override fun onConfigure(db: SQLiteDatabase) {
