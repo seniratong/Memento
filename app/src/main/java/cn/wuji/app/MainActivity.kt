@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -71,6 +72,14 @@ class Museum(app: Application) : AndroidViewModel(app) {
     val store = Store(app)
     var theme by mutableIntStateOf(prefs.getInt("theme",0))
         private set
+    var grid by mutableStateOf(prefs.getBoolean("grid",true))
+        private set
+
+    fun changeView() {
+        grid = !grid
+        prefs.edit().putBoolean("grid",grid).apply()
+    }
+
     var items by mutableStateOf<List<Item>>(emptyList())
         private set
     var loaded by mutableStateOf(false)
@@ -79,7 +88,33 @@ class Museum(app: Application) : AndroidViewModel(app) {
         private set
     var revision by mutableIntStateOf(0)
         private set
+    data class Receipt(val id:Long, val nextPlace:String?)
+    var saved by mutableStateOf<Receipt?>(null)
+        private set
     init { update { } }
+
+    fun submit(item:Item, more:Boolean) {
+        if (saved != null) return
+        update({ id ->
+            val again = more && item.id == 0L
+            saved = Receipt(id, if (again) item.place else null)
+            notifyUser(when {
+                again -> "已收录「${item.name.take(16)}」，可继续添加"
+                item.id == 0L -> "已收录"
+                else -> "修改已保存"
+            })
+        }) { save(item) }
+    }
+
+    fun acknowledgeSave() { saved = null }
+
+    fun discardPhoto(path:String) {
+        if (busy || saved != null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try { store.discardUnused(path) }
+            catch (_: android.database.sqlite.SQLiteException) { /* Keep the file if usage is unknown. */ }
+        }
+    }
 
     fun applyTheme(value:Int) {
         theme = value
@@ -108,12 +143,39 @@ class Museum(app: Application) : AndroidViewModel(app) {
     override fun onCleared() = store.close()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun App(model:Museum) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var edit by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
+    var draftPlace by rememberSaveable { mutableStateOf("") }
+    var draftName by rememberSaveable { mutableStateOf("") }
+    var camera by rememberSaveable { mutableStateOf(false) }
+    var sequence by rememberSaveable { mutableIntStateOf(0) }
+    var location by rememberSaveable { mutableStateOf<String?>(null) }
+    fun begin(name:String="", place:String="", shoot:Boolean=false) {
+        draftPlace = place
+        draftName = name
+        camera = shoot
+        sequence++
+        edit = true
+    }
+    fun showPlace(place:String?) {
+        location = place
+        tab = 1
+    }
+    // Deliver the result to the current Activity even if it rotated during a save.
+    LaunchedEffect(model.saved) {
+        val receipt = model.saved ?: return@LaunchedEffect
+        if (receipt.nextPlace != null) begin(place=receipt.nextPlace)
+        else {
+            edit = false
+            selected = receipt.id
+        }
+        model.acknowledgeSave()
+    }
     var today by remember { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     LaunchedEffect(Unit) {
         while (isActive) {
@@ -138,31 +200,43 @@ fun App(model:Museum) {
             Box(Modifier.widthIn(max=760.dp).fillMaxSize()) {
                 when {
                     !model.loaded -> if (!model.busy) Button({model.update{}},Modifier.align(Alignment.Center)) {Text("重新加载")}
-                    edit -> Editor(chosen ?: Item(), list, {edit=false}) { item ->
-                        model.update({ id ->
-                            edit=false
-                            selected=id
-                            model.notifyUser(if (item.id == 0L) "已收录" else "修改已保存")
-                        }) { save(item) }
+                    edit -> key(sequence) {
+                        val initial = remember { chosen ?: Item(name=draftName,place=draftPlace) }
+                        val saving = model.busy || model.saved != null
+                        Editor(initial, list, {edit=false}, camera, saving, model::discardPhoto, model::submit)
+                        if (saving) {
+                            Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                                }
+                            })
+                        }
                     }
-                    chosen != null -> Detail(model,chosen,today,{selected=0L},{edit=true})
+                    chosen != null -> Detail(model,chosen,today,{selected=0L},{begin()})
                     search -> holder.SaveableStateProvider("search") {
-                        Library(list,today,open,{edit=true},true,{search=false; holder.removeState("search")})
+                        Library(model,today,open,{begin()},search=true,exit={search=false; holder.removeState("search")})
                     }
                     else -> Column {
                         Box(Modifier.weight(1f)) {
                             Crossfade(tab, label="gallery") { page ->
                                 holder.SaveableStateProvider(page) {
                                     when (page) {
-                                        0 -> Gallery(active,samples,today,open,{search=true},{tab=1},{edit=true},list.isNotEmpty())
-                                        1 -> Library(list,today,open,{edit=true})
+                                        0 -> Gallery(active,samples,today,open,{search=true},
+                                            { place ->
+                                                holder.removeState(1)
+                                                showPlace(place)
+                                            },{ begin(it) },{begin(shoot=true)},list.isNotEmpty())
+                                        1 -> Library(model,today,open,{begin(place=location.orEmpty())},
+                                            place=location,setPlace={location=it})
                                         2 -> Insights(list,today,open)
                                         3 -> Settings(model)
                                     }
                                 }
                             }
                         }
-                        Dock(tab,{tab=it},{edit=true})
+                        if (!WindowInsets.isImeVisible) Dock(tab,{tab=it},{
+                            begin(place=if(tab==1) location.orEmpty() else "")
+                        })
                     }
                 }
                 if(model.busy) {

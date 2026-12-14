@@ -63,7 +63,7 @@ fun Settings(model:Museum) {
         entry("从备份恢复","合并物品和足迹，已有物品保留本地修改"){input.launch(arrayOf("application/zip","application/x-zip-compressed","application/octet-stream"))}
         Text("数据只存在本机。卸载前请先备份，备份文件未加密，请妥善保管。",color=quiet,fontSize=13.sp,lineHeight=21.sp,modifier=Modifier.padding(horizontal=6.dp))
         Spacer(Modifier.height(28.dp))
-        entry("关于物迹","Memento   ·   1.0"){info=true}
+        entry("关于物迹","Memento   ·   1.1"){info=true}
     }
     if(info) AlertDialog(onDismissRequest={info=false},title={Brand()},text={
         Text("记录物品的去处、花费与故事。\n\n持有天数从购入当日算起。日均成本为购入价除以持有天数，四舍五入到分。缺失价格或日期时不估算。\n\n物迹使用 AndroidX、Jetpack Compose、Material 3 和 Kotlin 等开源组件（Apache 2.0）。参考 HomeBox 的收纳方式和 Asset Daily Cost 的成本展示。插画由代码绘制。")

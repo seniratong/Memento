@@ -11,6 +11,62 @@ import org.junit.Test
 class BackupTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    @Test fun discardedDraftCannotRemoveASavedPhoto() {
+        val db = "test-${UUID.randomUUID()}.db"
+        val dir = File(context.filesDir, "photos").apply { mkdirs() }
+        val saved = File.createTempFile("test-", ".jpg", dir)
+        val draft = File.createTempFile("test-", ".jpg", dir)
+        try {
+            Store(context, db).use { store ->
+                store.save(Item(name = "照片", photo = saved.absolutePath))
+                store.discardUnused(saved.absolutePath)
+                store.discardUnused(draft.absolutePath)
+                assertTrue(saved.exists())
+                assertFalse(draft.exists())
+            }
+        } finally {
+            saved.delete()
+            draft.delete()
+            context.deleteDatabase(db)
+        }
+    }
+
+    @Test fun bothCardStylesRenderAllIllustrationsWithoutPrivateDetails() {
+        val all = samples(20500) + Item(name = "其他物件")
+        assertEquals(10, all.map { it.objectKind() }.distinct().count())
+        for (piece in all) {
+            val day = renderCard(piece, 20500)
+            val night = renderCard(piece, 20500, true)
+            assertEquals(1080, day.width)
+            assertEquals(1440, night.height)
+            assertNotEquals(day.getPixel(0,0), night.getPixel(0,0))
+            val altered = renderCard(piece.copy(place="另一个位置",note="个人备注",cents=420),20500,true)
+            assertTrue(night.sameAs(altered))
+            day.recycle()
+            night.recycle()
+            altered.recycle()
+        }
+    }
+
+    @Test fun movesAreAtomicAndPreserveTheTimeline() {
+        val db = "test-${UUID.randomUUID()}.db"
+        try {
+            Store(context, db).use { store ->
+                val id = store.save(Item(name="手表",place="抽屉"))
+                val original = store.items().single()
+                store.relocate(original,"  衣柜  ",20450)
+                val moved = store.items().single()
+                assertEquals("衣柜",moved.place)
+                store.relocate(moved,"衣柜",20450)
+                val move = store.moments(id).single()
+                assertTrue(move.text.contains("衣柜") && move.text.contains("抽屉"))
+                assertTrue(runCatching { store.relocate(moved,"阳台",Long.MAX_VALUE) }.isFailure)
+                assertEquals(moved,store.items().single())
+                assertEquals(listOf(move),store.moments(id))
+            }
+        } finally { context.deleteDatabase(db) }
+    }
+
     @Test fun roundTripWithPhotoTimelineAndLocalEdits() {
         val db = "test-${UUID.randomUUID()}.db"
         val dir = File(context.filesDir,"photos").apply { mkdirs() }

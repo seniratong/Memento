@@ -134,7 +134,8 @@ class Store(context: Context, dbName: String = "wuji.db") :
         "SELECT photo FROM items WHERE id=?", arrayOf(id.toString())
     ).use { if (it.moveToFirst()) it.getString(0) else null }
 
-    private fun discardUnused(path: String?) {
+    @Synchronized
+    internal fun discardUnused(path: String?) {
         val file = path?.let(::File) ?: return
         if (file.parentFile != photos) return
         val used = readableDatabase.rawQuery(
@@ -153,9 +154,49 @@ class Store(context: Context, dbName: String = "wuji.db") :
     @Synchronized
     fun save(item: Item): Long {
         val old = if (item.id == 0L) null else photoOf(item.id)
-        val id = writeItem(item)
+        val id = if (item.id == 0L) writeItem(item) else {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                recordMove(item.id, item.place.trim(), LocalDate.now().toEpochDay())
+                writeItem(item).also { db.setTransactionSuccessful() }
+            } finally {
+                db.endTransaction()
+            }
+        }
         if (old != item.photo) discardUnused(old)
         return id
+    }
+
+    @Synchronized
+    fun relocate(item: Item, place: String, today: Long) {
+        val destination = place.trim()
+        require(destination.length <= 120)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            if (recordMove(item.id, destination, today)) {
+                val values = ContentValues().apply { put("place", destination) }
+                check(db.update("items", values, "id=?", arrayOf(item.id.toString())) == 1)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun recordMove(id: Long, destination: String, day: Long): Boolean {
+        val previous = readableDatabase.rawQuery(
+            "SELECT place FROM items WHERE id=?", arrayOf(id.toString())
+        ).use { check(it.moveToFirst()); it.getString(0) }
+        if (previous == destination) return false
+        val description = when {
+            destination.isEmpty() -> "清除存放位置 · $previous"
+            previous.isEmpty() -> "放在「$destination」"
+            else -> "从「$previous」移到「$destination」"
+        }
+        writeMoment(Moment(itemId = id, day = day, text = description), randomKey())
+        return true
     }
 
     private fun writeItem(item: Item, key: String = randomKey()): Long {

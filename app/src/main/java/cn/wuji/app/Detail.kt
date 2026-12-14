@@ -15,15 +15,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import java.time.LocalDate
 
-import android.content.ContentValues
-import android.content.ContentResolver
-import android.graphics.Bitmap
-import android.provider.MediaStore
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.*
@@ -37,6 +33,7 @@ fun Detail(model:Museum,item:Item,today:Long,back:()->Unit,edit:()->Unit) {
     val moments by produceState(emptyList<Moment>(),item.id,model.revision) {
         value=if(demo) emptyList() else withContext(Dispatchers.IO){model.store.moments(item.id)}
     }
+    var location by rememberSaveable(item.id,item.place){ mutableStateOf(item.place) }
     val held=item.heldDays(today)
     val daily=item.dailyCents(today)
     Column(Modifier.fillMaxSize().padding(horizontal=20.dp)) {
@@ -55,9 +52,15 @@ fun Detail(model:Museum,item:Item,today:Long,back:()->Unit,edit:()->Unit) {
                 Text("  "+item.category+"    /    Nº "+kotlin.math.abs(item.id).toString().padStart(4,'0'),color=quiet,fontSize=13.sp)
             }
             Text(item.name,fontWeight=FontWeight.Bold,fontSize=28.sp,lineHeight=35.sp,modifier=Modifier.padding(vertical=6.dp))
-            if (item.place.isNotBlank()) Row(verticalAlignment=Alignment.CenterVertically) {
-                Icon(Icons.Outlined.LocationOn,null,Modifier.size(17.dp),tint=quiet)
-                Text("  "+item.place,color=quiet,fontSize=15.sp)
+            if (!demo || item.place.isNotBlank()) Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .clickable(enabled=!demo) { location=item.place; action="move" }.heightIn(min=48.dp),
+                verticalAlignment=Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.LocationOn,null,Modifier.size(18.dp),tint=palette.primary)
+                Text(item.place.ifBlank { "未设置位置" },Modifier.weight(1f).padding(horizontal=6.dp),
+                    color=quiet,fontSize=15.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                if(!demo) Text(if(item.place.isBlank()) "设置位置" else "移动",color=palette.primary,fontWeight=FontWeight.SemiBold,fontSize=14.sp)
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().background(paper,RoundedCornerShape(18.dp)).padding(16.dp)) {
@@ -86,9 +89,16 @@ fun Detail(model:Museum,item:Item,today:Long,back:()->Unit,edit:()->Unit) {
                     Spacer(Modifier.weight(1f))
                     TextButton({action="record"}){Text("＋ 记一笔")}
                 }
-                @Composable fun Event(date:Long,text:String,remove:(()->Unit)?=null){
-                    Row(Modifier.padding(vertical=8.dp)){
-                        Box(Modifier.padding(top=6.dp).size(8.dp).background(palette.primary,CircleShape))
+                val lineColor=palette.outlineVariant
+                @Composable fun Event(date:Long,text:String,first:Boolean,remove:(()->Unit)?=null){
+                    Row(Modifier.drawBehind {
+                        val x=5.dp.toPx()
+                        val top=if(first) 18.dp.toPx() else 0f
+                        val bottom=if(remove!=null) size.height else 18.dp.toPx()
+                        drawLine(lineColor,Offset(x,top),Offset(x,bottom),1.3.dp.toPx())
+                    }.padding(vertical=8.dp)){
+                        Box(Modifier.padding(top=5.dp).size(10.dp).background(
+                            if(remove==null) Color(0xffcd8250) else palette.primary,CircleShape))
                         Column(Modifier.padding(horizontal=12.dp).weight(1f)){
                             Text(LocalDate.ofEpochDay(date).toString(),fontSize=13.sp,color=quiet)
                             Text(text,Modifier.padding(top=4.dp))
@@ -96,19 +106,51 @@ fun Detail(model:Museum,item:Item,today:Long,back:()->Unit,edit:()->Unit) {
                         if(remove!=null) IconButton(remove){Icon(Icons.Outlined.Delete,"删除这条足迹",tint=quiet,modifier=Modifier.size(19.dp))}
                     }
                 }
-                moments.forEach {m->Event(m.day,m.text){deleting=m}}
-                if(item.bought!=null) Event(item.bought,"获得这件物品")
-                else Event(java.time.Instant.ofEpochMilli(item.created).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay(),"收录到物迹")
+                moments.forEachIndexed { index,m -> Event(m.day,m.text,index==0){deleting=m} }
+                val startDay = item.bought ?: java.time.Instant.ofEpochMilli(item.created)
+                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+                Event(startDay,if(item.bought!=null) "获得这件物品" else "收录到物迹",moments.isEmpty())
                 HorizontalDivider(Modifier.padding(top=16.dp),color=palette.outlineVariant)
                 Row(Modifier.fillMaxWidth().padding(top=10.dp)){
                     TextButton({model.update({back()}){save(item.copy(archived=!item.archived))}}){
                         Text(if(item.archived)"恢复到展馆" else "移至归档")
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton({action="delete"}){Text("删除物品",color=palette.error)}
+                    if(item.archived) TextButton({action="delete"}){Text("永久删除",color=palette.error)}
                 }
             }
         }
+    }
+    if(action=="move") {
+        val places = remember(model.items) { commonPlaces(model.items).filter {it!=item.place} }
+        AlertDialog(
+            onDismissRequest={action=""},
+            title={Text(if(item.place.isBlank()) "设置存放位置" else "移动物品")},
+            text={
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if(item.place.isNotBlank()) Text("原位置 · ${item.place}",Modifier.padding(bottom=10.dp),color=quiet)
+                    OutlinedTextField(location,{if(it.length<=120)location=it},singleLine=true,
+                        label={Text("新位置")},placeholder={Text("例如，书桌左侧抽屉")},trailingIcon={
+                            if(location.isNotEmpty()) IconButton({location=""}){Icon(Icons.Outlined.Close,"清空位置")}
+                        })
+                    if (places.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        places.forEach { option ->
+                            FilterChip(location==option,{location=option},label={
+                                Text(option,Modifier.widthIn(max=165.dp),maxLines=1,overflow=TextOverflow.Ellipsis)
+                            })
+                        }
+                    }
+                    Text("位置变更会自动记入足迹",Modifier.padding(top=12.dp),fontSize=13.sp,color=quiet)
+                }
+            },
+            confirmButton={TextButton({
+                val destination=location.trim()
+                model.update({action="";model.notifyUser("位置已更新")}){relocate(item,destination,today)}
+            },enabled=location.trim()!=item.place && !model.busy) {
+                Text(if(location.isBlank()) "移除位置" else "保存位置")
+            }},dismissButton={TextButton({action=""}){Text("取消")}}
+        )
     }
     if(action=="photo") Dialog(onDismissRequest={action=""}) {
         Box {
@@ -132,47 +174,4 @@ fun Detail(model:Museum,item:Item,today:Long,back:()->Unit,edit:()->Unit) {
             val m=deleting
             if(m==null)model.update({back()}){remove(item.id)} else model.update({deleting=null}){removeMoment(m.id)}
         }){Text("确认删除",color=palette.error)}},dismissButton={TextButton({action="";deleting=null}){Text("取消")}})
-}
-
-private fun saveCard(resolver:ContentResolver,bitmap:Bitmap){
-    val values=ContentValues().apply{
-        put(MediaStore.Images.Media.DISPLAY_NAME,"Memento-${System.currentTimeMillis()}.png")
-        put(MediaStore.Images.Media.MIME_TYPE,"image/png")
-        put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Memento")
-        put(MediaStore.Images.Media.IS_PENDING,1)
-    }
-    val uri=checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
-    try {
-        checkNotNull(resolver.openOutputStream(uri)).use{check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
-        values.clear()
-        values.put(MediaStore.Images.Media.IS_PENDING,0)
-        check(resolver.update(uri,values,null,null)>0)
-    }catch(e:Exception){
-        resolver.delete(uri,null,null)
-        throw e
-    }
-}
-
-@Composable
-private fun CardPreview(item:Item,today:Long,model:Museum,close:()->Unit){
-    val context=LocalContext.current.applicationContext
-    val card by produceState<Bitmap?>(null,item,today) {
-        try { value=withContext(Dispatchers.Default){renderCard(item,today)} }
-        catch(e:CancellationException){throw e}
-        catch(e:Exception){model.notifyUser("无法生成收藏卡");close()}
-    }
-    Dialog(onDismissRequest={if(!model.busy)close()}) {
-        Column(Modifier.background(paper,RoundedCornerShape(22.dp)).padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally){
-            val image=card
-            if(image==null) CircularProgressIndicator()
-            else {
-                Image(image.asImageBitmap(),"收藏卡预览",Modifier.weight(1f,fill=false).aspectRatio(.75f).clip(RoundedCornerShape(12.dp)))
-                Row(Modifier.fillMaxWidth().padding(top=10.dp),verticalAlignment=Alignment.CenterVertically){
-                    TextButton(close,enabled=!model.busy){Text("关闭")}
-                    Spacer(Modifier.weight(1f))
-                    Button({model.update({model.notifyUser("已保存到相册");close()}){saveCard(context.contentResolver,image)}},enabled=!model.busy){Text("保存到相册")}
-                }
-            }
-        }
-    }
 }

@@ -18,6 +18,10 @@ fun drawObject(canvas: Canvas, kind: String, width: Float, height: Float) {
         "lamp" -> lampArt
         "bag" -> bagArt
         "book" -> bookArt
+        "phone" -> phoneArt
+        "laptop" -> laptopArt
+        "watch" -> watchArt
+        "shoes" -> shoesArt
         else -> boxArt
     }
     val scale = minOf(width / drawing.width, height / drawing.height)
@@ -46,6 +50,10 @@ private val lampArt by study(340, 360) { lamp() }
 private val bagArt by study(390, 326) { bag() }
 private val bookArt by study(340, 360) { book() }
 private val boxArt by study(380, 328) { box() }
+private val phoneArt by study(312, 390) { phone() }
+private val laptopArt by study(432, 306) { laptop() }
+private val watchArt by study(306, 390) { watch() }
+private val shoesArt by study(428, 266) { shoes() }
 
 private class Studio(val c: Canvas) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
@@ -326,4 +334,310 @@ private class Studio(val c: Canvas) {
         round(17, 25, 37, 2, 1, solid(0xb6a791))
         c.restore()
     }
+}
+
+private fun Studio.phone() {
+    shadow(150, 352, 124, 24, 52)
+    shadow(169, 350, 65, 11, 91)
+    c.save()
+    c.rotate(15f, 156f, 195f)
+    // The thin right edge catches the light from above the brushed blue back.
+    round(72, 42, 170, 306, 31, vertical(42, 348,
+        0x7e9db8, 0x16304c, 0x0b1929, 0x436582, 0x142534, 0x7491a8, 0x102033))
+    round(238, 129, 6, 41, 3, horizontal(238, 244, 0x061528, 0x7392aa, 0x1b334e))
+    for (y in listOf(117, 152)) round(67, y, 6, 29, 2, vertical(y, y+29, 0x879cae, 0x20314c))
+    round(68, 38, 168, 307, 30, shade(68, 39, 232, 332,
+        0xe2f2fc, 0x718daa, 0x23384a, 0x758eaa, 0x132139, 0x617890))
+    round(70, 40, 164, 303, 29, solid(0x12283f))
+    round(71, 41, 162, 301, 28, shade(79, 49, 201, 316,
+        0x55799c, 0x345471, 0x243f61, 0x1c3552, 0x11263d))
+    // A subdued broad reflection at the bevel.
+    path(solid(0xe8f6ff, 15)) {
+        moveTo(232f, 74f)
+        lineTo(232f, 202f)
+        lineTo(88f, 340f)
+        quadTo(72f, 332f, 72f, 311f)
+        lineTo(72f, 241f)
+    }
+    round(81, 54, 83, 105, 23, solid(0x071327, 95))
+    round(79, 50, 82, 105, 22, shade(85, 52, 153, 148, 0x96b0cb, 0x375473, 0x112a43))
+    round(81, 52, 78, 101, 21, shade(87, 55, 157, 152, 0x50708e, 0x2f4e71, 0x243a58))
+    disk(142, 93, 10, solid(0x172a43))
+    disk(142, 93, 9, vertical(84, 102, 0xfffdf4, 0xf4daaa, 0xfff2d3))
+    for (i in -1..1) ellipse(142+i*4, 93, 1, 5, solid(0xfffbed, 128))
+    disk(142, 118, 4, solid(0x7e92a7))
+    disk(142, 118, 3, solid(0x0c1924))
+    for (y in listOf(77, 126)) {
+        disk(107, y+2, 24, solid(0x0b1927))
+        disk(106, y, 24, shade(88, y-17, 124, y+16, 0x4a6886, 0xe9f1f7, 0x274467, 0x0e1e2e, 0x879eb2))
+        disk(106, y, 21, solid(0x060e19))
+        disk(106, y, 16, vertical(y-16, y+16, 0x243049, 0x0b1016, 0x3f617f))
+        disk(106, y, 13, solid(0x040a15))
+        disk(106, y, 9, shade(100, y-7, 112, y+8, 0x718d9f, 0x182e39, 0x0b1829, 0x635e90))
+        disk(106, y, 6, solid(0x060b17))
+        ellipse(100, y-9, 5, 3, solid(0xb2e0ff, 153))
+        disk(110, y+5, 2, solid(0xb6dce7, 159))
+    }
+    c.restore()
+}
+
+private fun Studio.laptop() {
+    shadow(216, 269, 211, 27, 86)
+    shadow(216, 270, 194, 12, 115)
+    round(52, 31, 328, 197, 13, shade(65, 32, 358, 230,
+        0x838683, 0xfcfcfc, 0xb7b9b8, 0x555652, 0xcdcfcd))
+    round(54, 33, 324, 193, 11, solid(0x131516))
+    disk(216, 38, 2, solid(0x485e64))
+    // Original landscape. Successive ridgelines go from warm haze to deep evergreen.
+    round(62, 43, 308, 167, 5, vertical(43, 188, 0x7fadb2, 0xb8cac3, 0xf3dbc0, 0xffb27b, 0xed946d))
+    disk(284, 97, 26, solid(0xffecbd, 50))
+    disk(284, 97, 19, solid(0xfff1c8))
+    polygon(vertical(87, 152, 0x998b8a, 0xf5b893),
+        62, 130, 102, 113, 112, 115, 171, 87, 200, 109, 214, 108, 246, 131,
+        272, 124, 281, 125, 318, 106, 330, 110, 370, 97, 370, 190, 62, 190)
+    polygon(solid(0xffdfc3), 137, 104, 171, 87, 196, 107, 173, 98, 178, 104, 166, 97, 153, 106, 157, 99)
+    polygon(vertical(110, 181, 0x617973, 0xf4bf93),
+        62, 114, 118, 133, 143, 123, 166, 132, 196, 125, 250, 151, 287, 130,
+        293, 131, 334, 118, 359, 126, 370, 123, 370, 180, 62, 180)
+    polygon(vertical(132, 191, 0x31565c, 0x8c9e90),
+        62, 132, 120, 143, 135, 150, 152, 152, 192, 170, 239, 161,
+        270, 157, 318, 141, 370, 134, 370, 207, 62, 207)
+    round(62, 169, 308, 40, 0, vertical(169, 209, 0xffd598, 0x88ac9e, 0x5d877e))
+    for (i in 0..7) ellipse(277+i%3*5, 170+i*4, 17-i, 1, solid(0xffdf9b, 170-i*14))
+    polygon(vertical(144, 210, 0x214348, 0x244f4e),
+        62, 143, 98, 152, 139, 170, 160, 174, 179, 181, 218, 187,
+        181, 189, 234, 199, 285, 210, 62, 210)
+    polygon(vertical(151, 211, 0x29534e, 0x123038),
+        370, 144, 353, 151, 343, 162, 299, 179, 320, 181, 307, 187,
+        264, 199, 239, 201, 249, 203, 204, 210, 370, 210)
+    for (i in 0..9) {
+        val y = 150 + i*3
+        val x = 65 + i*7
+        polygon(solid(0x224649), x-3, y+5, x, y-13+i, x+4, y+6)
+    }
+    polygon(solid(0xffffff, 12), 62, 43, 276, 43, 119, 210, 62, 210)
+    round(71, 219, 290, 7, 3, vertical(219, 226, 0x0b0b0a, 0x555654, 0x151514))
+    // Anodised deck and rows of low-profile keys receding towards the hinge.
+    polygon(vertical(225, 263, 0x797f7d, 0xb6b8b4, 0xdee0dc, 0xc5c9c5),
+        54, 225, 378, 225, 406, 262, 26, 262)
+    for (row in 0..4) {
+        val keyWidth = 18f + .45f * row
+        val start = 216f - keyWidth * 7f
+        for (col in 0..13) {
+            if (row == 4 && col in 5..9) continue
+            val x = start + keyWidth * col
+            val y = 229f + row * 4.3f
+            val span = if (row == 4 && col == 4) 6 else 1
+            c.drawRoundRect(x, y, x+keyWidth*span-1.7f, y+3.3f, 1f, 1f, solid(0x272827))
+        }
+    }
+    polygon(stroke(solid(0x929490), .9f), 170, 252, 262, 252, 264, 261, 168, 261)
+    path(horizontal(26, 406, 0x777a78, 0xcacbc7, 0xa0a3a2, 0xdadbd6, 0x999d9e, 0x666a69)) {
+        moveTo(26f, 262f)
+        lineTo(406f, 262f)
+        quadTo(404f, 274f, 386f, 274f)
+        lineTo(46f, 274f)
+        quadTo(28f, 274f, 26f, 262f)
+    }
+    round(27, 262, 378, 2, 1, solid(0xf8f9f7))
+    path(vertical(262, 268, 0x585d5d, 0x969b99)) {
+        moveTo(179f, 262f)
+        lineTo(253f, 262f)
+        quadTo(251f, 268f, 245f, 268f)
+        lineTo(187f, 268f)
+        quadTo(181f, 268f, 179f, 262f)
+    }
+}
+
+private fun Studio.watch() {
+    shadow(176, 355, 88, 19, 69)
+    c.save()
+    c.rotate(-13f, 153f, 195f)
+    shadow(159, 203, 117, 110, 78)
+    val metal = intArrayOf(0x7e8481, 0xfffdfa, 0x8d9394, 0x484e4e, 0xe2e3de, 0x707675)
+    // Mirrored stitched leather straps and tapered steel lugs.
+    repeat(2) { bottom ->
+        c.save()
+        if (bottom == 1) c.rotate(180f, 153f, 195f)
+        round(105, 32, 96, 99, 12, solid(0x492919))
+        round(107, 29, 92, 103, 11, horizontal(107, 199,
+            0x552e1b, 0xb57141, 0x96522b, 0x9e5833, 0x723818, 0x49291b))
+        round(112, 34, 82, 96, 8, stroke(solid(0x34180c, 130), 1.1f))
+        for (x in listOf(117, 189)) {
+            for (y in 41..100 step 10) {
+                round(x-1, y, 3, 8, 1, solid(0x371908, 134))
+                round(x, y, 2, 6, 1, solid(0xe7c39d))
+            }
+        }
+        for (x in listOf(90, 197)) {
+            round(x, 77, 19, 72, 5, horizontal(x, x+19, *metal))
+        }
+        c.restore()
+    }
+    for (y in 333 downTo 310 step 20) {
+        disk(153, y+1, 5, solid(0xc28454))
+        disk(153, y, 5, solid(0x371e0b))
+    }
+    round(245, 182, 20, 26, 4, vertical(182, 208, *metal))
+    for (x in 252..262 step 3) round(x, 182, 1, 26, 0, solid(0x242923, 148))
+    disk(153, 198, 100, vertical(98, 298, *metal))
+    disk(153, 195, 100, shade(78, 132, 227, 252, *metal))
+    disk(153, 195, 94, solid(0x3c4442))
+    disk(153, 195, 92, shade(87, 130, 219, 260, 0xbcc0b9, 0x636865, 0xb6b9b2, 0xf3f0e8))
+    disk(153, 195, 87, solid(0x0b1b19))
+    disk(153, 195, 84, shade(100, 117, 200, 270, 0x132924, 0x366158, 0x163b35, 0x0d201f))
+    c.save()
+    c.translate(153f, 195f)
+    repeat(60) { i ->
+        if (i % 5 == 0) {
+            round(-3, -79, 6, if (i == 0) 20 else 15, 2, horizontal(-3, 3, 0x9a9e94, 0xfffae8, 0xc4bea9))
+        } else {
+            round(-1, -79, 2, 6, 1, solid(0xe0dac7, 206))
+        }
+        c.rotate(6f)
+    }
+    // Seconds subdial and hands, set to ten past ten.
+    disk(0, 37, 21, stroke(solid(0xbfbfa0), 1f))
+    disk(0, 37, 19, vertical(18, 56, 0x16352a, 0x245145))
+    c.save()
+    c.translate(0f, 37f)
+    repeat(12) {
+        round(-1, -18, 2, 4, 1, solid(0xf7e9c9, 184))
+        c.rotate(30f)
+    }
+    c.drawLine(-10f, 12f, 3f, -4f, stroke(solid(0xff783e), 2f))
+    disk(0, 0, 3, solid(0xebe1c8))
+    c.restore()
+    for ((angle, length) in listOf(-55f to 47, 60f to 64)) {
+        c.save()
+        c.rotate(angle)
+        polygon(solid(0x0e1c18, 155), 2, 8, -4, -length+9, 2, -length+1, 7, -length+9)
+        polygon(horizontal(-5, 5, 0xcfccb8, 0xfffbee, 0x9c9a90), 0, 7, -5, -length+8, 0, -length, 5, -length+8)
+        c.restore()
+    }
+    disk(0, 0, 7, horizontal(-7, 7, *metal))
+    disk(0, 0, 3, solid(0xdc652f))
+    c.restore()
+    c.drawArc(RectF(70f, 112f, 236f, 278f), 177f, 126f, false, solid(0xffffff, 16))
+    c.restore()
+}
+
+private fun Studio.shoes() {
+    shadow(219, 224, 193, 26, 74)
+    shadow(221, 224, 162, 11, 112)
+    // Staggered pair, with a muted far shoe behind the near one.
+    c.save()
+    c.translate(21f, -24f)
+    c.rotate(-8f, 213f, 150f)
+    c.scale(.96f, .92f, 213f, 150f)
+    runner(0x36544b, 0x1a302a)
+    c.restore()
+    runner(0x568477, 0x214139)
+}
+
+private fun Studio.runner(teal: Int, dark: Int) {
+    path(vertical(184, 224, 0x86582e, 0xc58945, 0x815026)) {
+        moveTo(35f, 173f)
+        lineTo(346f, 159f)
+        quadTo(401f, 162f, 398f, 196f)
+        quadTo(386f, 220f, 307f, 224f)
+        lineTo(153f, 223f)
+        lineTo(126f, 219f)
+        lineTo(54f, 222f)
+        quadTo(31f, 220f, 35f, 173f)
+    }
+    for (x in 49..326 step 8) {
+        round(x, 214, 3, if (x in 113..151) 5 else 8, 1, solid(0x50391e, 129))
+    }
+    path(vertical(154, 216, 0xbda98a, 0xfff7e7, 0xe9dbbf, 0xbda889)) {
+        moveTo(36f, 159f)
+        lineTo(324f, 150f)
+        quadTo(400f, 144f, 399f, 193f)
+        quadTo(371f, 217f, 283f, 215f)
+        lineTo(167f, 215f)
+        quadTo(120f, 207f, 58f, 214f)
+        quadTo(24f, 218f, 36f, 159f)
+    }
+    // Padded tongue, rolled collar, mesh and suede overlays.
+    path(vertical(55, 113, 0xede1cb, 0xb7a281)) {
+        moveTo(151f, 112f)
+        lineTo(146f, 73f)
+        quadTo(165f, 49f, 185f, 65f)
+        lineTo(254f, 130f)
+    }
+    polygon(solid(0xd46936), 160, 69, 177, 66, 194, 81, 177, 93)
+    path(shade(65, 71, 270, 182, 0xeeeadf, 0xcabca5, 0xfff9e9, 0xece4d1)) {
+        moveTo(43f, 174f)
+        quadTo(33f, 138f, 50f, 83f)
+        quadTo(52f, 70f, 65f, 79f)
+        cubicTo(122f, 132f, 143f, 78f, 177f, 80f)
+        quadTo(202f, 83f, 283f, 133f)
+        cubicTo(311f, 150f, 375f, 132f, 393f, 174f)
+        cubicTo(351f, 192f, 244f, 189f, 187f, 181f)
+        quadTo(116f, 169f, 43f, 174f)
+    }
+    path(vertical(74, 125, teal, dark)) {
+        moveTo(45f, 103f)
+        quadTo(49f, 66f, 66f, 78f)
+        quadTo(92f, 103f, 117f, 100f)
+        lineTo(96f, 127f)
+        lineTo(41f, 121f)
+    }
+    path(vertical(106, 174, 0xd4c3ad, 0x9f8b72)) {
+        moveTo(37f, 174f)
+        lineTo(39f, 111f)
+        quadTo(100f, 111f, 127f, 174f)
+    }
+    path(stroke(solid(0xf6efde), 1.4f)) {
+        moveTo(43f, 117f)
+        quadTo(86f, 117f, 118f, 173f)
+    }
+    path(vertical(146, 186, 0xd5c6af, 0x9d8971)) {
+        moveTo(260f, 187f)
+        quadTo(279f, 158f, 312f, 154f)
+        quadTo(372f, 140f, 395f, 174f)
+        quadTo(358f, 189f, 260f, 187f)
+    }
+    path(stroke(solid(0xfff7e5), 1.6f)) {
+        moveTo(272f, 183f)
+        quadTo(312f, 143f, 378f, 166f)
+    }
+    for (row in 0..3) for (col in 0..7) {
+        disk(127+col*8+row*2, 125+row*8, 1, solid(0x8b7b65, 142))
+    }
+    path(horizontal(106, 261, dark, teal, dark)) {
+        moveTo(108f, 173f)
+        quadTo(149f, 173f, 191f, 125f)
+        lineTo(222f, 137f)
+        quadTo(197f, 154f, 195f, 182f)
+        lineTo(174f, 179f)
+        lineTo(184f, 156f)
+        lineTo(143f, 175f)
+    }
+    polygon(solid(0xd56935), 206, 183, 218, 157, 235, 163, 226, 185)
+    path(vertical(81, 160, 0xd3c5a9, 0xb1a087)) {
+        moveTo(134f, 109f)
+        quadTo(149f, 83f, 170f, 81f)
+        quadTo(191f, 79f, 296f, 142f)
+        lineTo(265f, 161f)
+        quadTo(203f, 112f, 134f, 109f)
+    }
+    repeat(6) { i ->
+        val x = 164 + i*19
+        val y = 100 + i*6 + i*i/2
+        disk(x, y, 6, solid(0x8b7960))
+        disk(x, y, 4, solid(0x635748))
+        val lace: Path.() -> Unit = {
+            moveTo(x.toFloat(), y.toFloat())
+            quadTo(x+5f, y-22f, x+21f, y-17f)
+        }
+        path(stroke(solid(0x756142, 110), 9f), lace)
+        path(stroke(solid(0xfff9ef), 6f), lace)
+    }
+    path(stroke(solid(0x927e65), 1.3f)) {
+        moveTo(38f, 179f)
+        cubicTo(187f, 176f, 274f, 212f, 394f, 179f)
+    }
+    round(48, 186, 61, 11, 5, vertical(186, 197, dark, teal))
+    round(53, 188, 45, 2, 1, solid(0xf4ffef, 99))
 }
