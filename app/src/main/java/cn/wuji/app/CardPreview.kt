@@ -21,7 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -76,13 +76,13 @@ private fun shareRequest(context: Context, bitmap: Bitmap): Intent {
 internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var nocturne by rememberSaveable { mutableStateOf(false) }
+    var film by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     // A changed key invalidates the previous bitmap before either export button can run.
-    var card by remember(item, today, nocturne) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(item, today, nocturne) {
+    var card by remember(item, today, film) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(item, today, film) {
         try {
-            card = withContext(Dispatchers.Default) { renderCard(item, today, nocturne) }
+            card = withContext(Dispatchers.Default) { renderCard(item, today, film, context) }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -124,31 +124,34 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
             Box(modifier, contentAlignment = Alignment.Center) {
                 if (image == null) CircularProgressIndicator()
                 else Image(image.asImageBitmap(), "收藏卡预览",
-                    Modifier.aspectRatio(.75f).clip(RoundedCornerShape(12.dp)))
+                    Modifier.aspectRatio(.75f).shadow(5.dp, RoundedCornerShape(2.dp)))
             }
         }
         @Composable fun Options(modifier: Modifier) {
             Column(modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("收藏卡", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                    Text("收藏卡", Modifier.weight(1f), fontFamily = AlbumSerif, fontWeight = FontWeight.Bold, fontSize = 21.sp)
                     IconButton(close, enabled = !working) { Icon(Icons.Outlined.Close, "关闭") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("暖白典藏", "墨绿夜曲").forEachIndexed { index, label ->
-                        FilterChip(selected = nocturne == (index == 1), enabled = !working,
-                            onClick = { nocturne = index == 1 }, label = { Text(label) })
+                    listOf("拍立得", "胶片").forEachIndexed { index, label ->
+                        FilterChip(selected = film == (index == 1), enabled = !working,
+                            onClick = { film = index == 1 }, shape = RoundedCornerShape(4.dp),
+                            label = { Text(label, fontFamily = AlbumSerif) })
                     }
                 }
-                Text("不含价格、存放位置和备注", fontSize = 13.sp, color = quiet)
+                Text("不含价格、位置、备注和足迹", fontSize = 13.sp, color = quiet)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ export(true) }, enabled = image != null && !working,
+                        shape = RoundedCornerShape(6.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp)) {
                         Icon(Icons.Outlined.Share, null, Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("分享")
                     }
                     Button({ export(false) }, Modifier.weight(1f), enabled = image != null && !working,
+                        shape = RoundedCornerShape(6.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Text(if (working) "处理中…" else "保存到相册")
                     }
@@ -158,7 +161,7 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
         Surface(
             Modifier.padding(16.dp).widthIn(max = if (wide) 680.dp else 410.dp)
                 .fillMaxWidth().heightIn(max = 750.dp),
-            color = paper, shape = RoundedCornerShape(24.dp)
+            color = paper, shape = RoundedCornerShape(10.dp)
         ) {
             if (wide) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

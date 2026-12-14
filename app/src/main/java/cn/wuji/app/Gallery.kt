@@ -23,6 +23,12 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.*
 
 val palette @Composable get() = MaterialTheme.colorScheme
@@ -35,7 +41,7 @@ val windowDp @Composable get() = with(LocalDensity.current) {
 }
 
 fun samples(today: Long) = listOf(
-    Item(-1,"胶片相机","数码",168000,today-365,place="书房 · 展示柜",note="用它拍下每次旅行的第一张照片。"),
+    Item(-1,"胶片相机","数码",168000,today-364,place="书房 · 展示柜",note="用它拍下每次旅行的第一张照片。"),
     Item(-2,"降噪耳机","数码",129900,today-237,place="书桌"),
     Item(-3,"落日台灯","家居",32900,today-72,place="卧室 · 床头"),
     Item(-4,"帆布挎包","出行",21500,today-120),
@@ -43,7 +49,8 @@ fun samples(today: Long) = listOf(
     Item(-6,"复古腕表","穿搭",76900,today-220),
     Item(-7,"轻薄笔记本电脑","数码",569900,today-497),
     Item(-8,"复古跑鞋","穿搭",42000,today-87),
-    Item(-9,"深蓝手机","数码",399900,today-165)
+    Item(-9,"深蓝手机","数码",399900,today-165),
+    Item(-10,"磁带随身听","数码",36900,today-118,place="卧室 · 书架")
 )
 
 fun Item.objectKind():String {
@@ -83,50 +90,60 @@ fun Item.tint() = accent?.let { Color(it).copy(alpha=1f) } ?: when(objectKind())
     }
 }
 
-@Composable
-fun PieceArt(item: Item, modifier: Modifier, hero: Boolean = false, fullPhoto: Boolean = false) {
-    val path = item.photo
-    val sample = if(fullPhoto) 1 else if(hero) 2 else 4
-    val image by key(path, sample) {
-        produceState<ImageBitmap?>(null) {
-            if (path != null) value = withContext(Dispatchers.IO) {
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-            }
-        }
+
+val AlbumSerif = FontFamily(Font(R.font.album_serif, FontWeight.Bold))
+val AlbumMono = FontFamily.Monospace
+val Espresso = Color(0xff291a15)
+val Print = Color(0xfffff1df)
+val Amber = Color(0xffffac4d)
+
+fun Item.frameNumber() = (if(id < 0) 25L + id else id).toString().padStart(3, '0')
+
+fun albumOrder(pieces:List<Item>, coverId:Long):List<Item> {
+    val chosen = pieces.indexOfFirst { it.id == coverId }
+    if (chosen <= 0) return pieces
+    return pieces.toMutableList().apply { add(0, removeAt(chosen)) }
+}
+
+// Nine separate frames, always read-only. Real records never inherit a sample image.
+private val albumAtlas by lazy { android.util.LruCache<Int, Bitmap>(1) }
+
+fun samplePhoto(context:Context, item:Item): Bitmap? {
+    val index = when (item.id) {
+        in -8L..-1L -> -item.id.toInt() - 1
+        -10L -> 8
+        else -> return null
     }
-    val tint=item.tint()
-    val base=if (darkMode) Color(0xff29312f) else Color(0xfff9f7f0)
-    val background = Brush.linearGradient(listOf(lerp(base,tint,.12f),lerp(base,tint,.45f)))
-    Box(if (hero) modifier else modifier.background(background)) {
-        val bmp=image
-        if(bmp!=null) Image(bmp,null,Modifier.fillMaxSize(),contentScale=if(fullPhoto) ContentScale.Fit else ContentScale.Crop)
-        else Canvas(Modifier.fillMaxSize().then(
-            if (hero && windowDp.height < 530.dp) Modifier.padding(start=170.dp,end=75.dp,top=12.dp,bottom=12.dp)
-            else if (hero) Modifier.padding(start=19.dp,end=19.dp,top=32.dp,bottom=68.dp)
-            else Modifier.padding(8.dp)
-        )){
-            drawObject(drawContext.canvas.nativeCanvas,item.objectKind(),size.width,size.height)
-        }
-    }
+    val image = synchronized(albumAtlas) {
+        albumAtlas.get(0) ?: BitmapFactory.decodeResource(context.resources,R.drawable.album_samples)
+            ?.also { albumAtlas.put(0,it) }
+    } ?: return null
+    val side = image.width / 3
+    return Bitmap.createBitmap(image, index % 3 * side + 2, index / 3 * side + 2, side - 4, side - 4)
 }
 
 @Composable
-private fun Emblem() {
-    val color=palette.primary
-    Canvas(Modifier.size(30.dp)) {
-        scale(size.width/32, size.height/32, Offset.Zero){
-            fun face(vararg points:Float) {
-                val p=Path().apply{
-                    moveTo(points[0],points[1])
-                    for(i in 2 until points.size step 2) lineTo(points[i],points[i+1])
-                    close()
-                }
-                drawPath(p,color)
+fun PieceArt(item:Item, modifier:Modifier, hero:Boolean=false, fullPhoto:Boolean=false) {
+    val context = LocalContext.current
+    val path = item.photo
+    val sample = if (fullPhoto || hero) 1 else 3
+    val image by key(item.id, path, sample) {
+        produceState<ImageBitmap?>(null) {
+            if (path != null || item.id < 0) value = withContext(Dispatchers.IO) {
+                (if (path != null) BitmapFactory.decodeFile(path,BitmapFactory.Options().apply { inSampleSize=sample })
+                else samplePhoto(context,item))?.asImageBitmap()
             }
-            face(1f,9f,14f,2f,27f,9f,14f,16f)
-            face(1f,12f,12.5f,18.5f,12.5f,31f,1f,24f)
-            face(15.5f,18.5f,27f,12f,27f,24f,15.5f,31f)
-            drawCircle(Color(0xffd57c44),3f,Offset(27f,3f))
+        }
+    }
+    val base = if (darkMode) Espresso else Color(0xfff4e3cb)
+    val tint = item.tint()
+    val bg = Brush.linearGradient(listOf(lerp(base,tint,.18f),lerp(base,tint,.58f)))
+    Box(modifier.background(bg)) {
+        val bmp = image
+        if (bmp != null) Image(bmp,item.name, Modifier.fillMaxSize(),
+            contentScale=if(fullPhoto) ContentScale.Fit else ContentScale.Crop)
+        else Canvas(Modifier.fillMaxSize().padding(if(hero) 17.dp else 7.dp)) {
+            drawObject(drawContext.canvas.nativeCanvas,item.objectKind(),size.width,size.height)
         }
     }
 }
@@ -134,56 +151,58 @@ private fun Emblem() {
 @Composable
 fun Brand() {
     Row(verticalAlignment=Alignment.CenterVertically) {
-        Emblem()
-        Spacer(Modifier.width(8.dp))
-        Text("物迹",fontSize=26.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp)
-        Spacer(Modifier.width(9.dp))
-        Text("MEMENTO",fontSize=10.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.SemiBold,color=quiet)
+        Text("物迹",fontFamily=AlbumSerif,fontSize=36.sp,lineHeight=46.sp,fontWeight=FontWeight.Black,
+            letterSpacing=(-1.5).sp,maxLines=1)
+        Text("Memento",Modifier.padding(start=9.dp,top=7.dp).weight(1f,fill=false),fontFamily=FontFamily.Serif,
+            fontStyle=FontStyle.Italic,fontSize=23.sp,lineHeight=30.sp,letterSpacing=(-.7).sp,maxLines=1,
+            overflow=TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 fun Dock(tab:Int, go:(Int)->Unit, add:()->Unit) {
-    val labels=listOf("展馆","藏品","洞察","设置")
-    HorizontalDivider(color=palette.outlineVariant.copy(.65f))
-    Row(Modifier.fillMaxWidth().background(paper).heightIn(min=70.dp).padding(vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+    val labels=listOf("相册","藏品","回看","我的")
+    Row(Modifier.fillMaxWidth().background(Espresso).heightIn(min=65.dp).padding(vertical=3.dp),
+        verticalAlignment=Alignment.CenterVertically) {
         labels.forEachIndexed { i,label ->
             if(i==2) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
-                FilledIconButton(add,Modifier.size(52.dp),shape=CircleShape) {
-                    Icon(Icons.Outlined.Add,"添加物品",Modifier.size(30.dp))
+                FilledIconButton(add,Modifier.size(48.dp),shape=CircleShape,
+                    colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color(0xffbf5319),contentColor=Print)) {
+                    Icon(Icons.Outlined.Add,"添加物品",Modifier.size(28.dp))
                 }
             }
-            val active=i==tab
-            val ink=if(active) palette.primary else quiet.copy(alpha=.85f)
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable {go(i)}
+            val active = i==tab
+            val ink = if(active) Amber else Print
+            Column(Modifier.weight(1f).clickable(role=Role.Tab) {go(i)}
                 .semantics {selected=active}.padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(24.dp)){
-                    scale(size.width/24,size.height/24, Offset.Zero){
-                        val stroke=Stroke(if(active)2.1f else 1.65f,cap=StrokeCap.Round,join=StrokeJoin.Round)
-                        when (i) {
+                Canvas(Modifier.size(23.dp)) {
+                    scale(size.width/24,size.height/24,Offset.Zero) {
+                        val pen=Stroke(if(active)1.8f else 1.55f,cap=StrokeCap.Round,join=StrokeJoin.Round)
+                        fun line(x:Float,y:Float,x2:Float,y2:Float) =
+                            drawLine(ink,Offset(x,y),Offset(x2,y2),pen.width,StrokeCap.Round)
+                        when(i) {
                             0 -> {
-                                val home=Path().apply{moveTo(2.8f,10f);lineTo(12f,2.6f);lineTo(21.2f,10f);lineTo(21.2f,20.5f);lineTo(2.8f,20.5f);close()}
-                                if(active)drawPath(home,ink.copy(.15f))
-                                drawPath(home,ink,style=stroke)
-                                drawLine(ink,Offset(9.7f,16.4f),Offset(14.3f,16.4f),2f,StrokeCap.Round)
+                                drawRoundRect(ink,Offset(2f,3f),Size(20f,17.5f),CornerRadius(1.8f),style=pen)
+                                drawCircle(ink,1.7f,Offset(8f,8f))
+                                drawPath(Path().apply { moveTo(2f,18f);lineTo(8f,13f);lineTo(11f,15.5f);lineTo(16f,10f);lineTo(22f,16f) },ink,style=pen)
                             }
-                            1 -> for (x in listOf(3f,13.5f)) for(y in listOf(3f,13.5f))
-                                drawRoundRect(ink,Offset(x,y),Size(7.5f,7.5f),CornerRadius(2f),style=stroke)
+                            1 -> {
+                                drawRoundRect(ink,Offset(2f,8f),Size(20f,13f),CornerRadius(2f),style=pen)
+                                line(4f,5f,20f,5f);line(6f,2f,18f,2f);line(9f,12f,15f,12f)
+                            }
                             2 -> {
-                                drawArc(ink,0f,270f,true,Offset(3f,5f),Size(16f,16f),style=stroke)
-                                drawArc(ink,270f,90f,true,Offset(5f,2f),Size(17f,17f),style=stroke)
+                                drawArc(ink,193f,310f,false,Offset(2.5f,2.5f),Size(19f,19f),style=pen)
+                                line(2f,5f,2f,10f);line(2f,10f,7f,10f);line(12f,6f,12f,12f);line(12f,12f,16f,14f)
                             }
-                            3 -> for ((idx,y) in listOf(5f,12f,19f).withIndex()) {
-                                val x=if(idx==1) 15.5f else 8f
-                                drawLine(ink,Offset(3f,y),Offset(x-2.5f,y),stroke.width,StrokeCap.Round)
-                                drawLine(ink,Offset(x+2.5f,y),Offset(21f,y),stroke.width,StrokeCap.Round)
-                                drawCircle(ink,2.3f,Offset(x,y),style=stroke)
+                            3 -> {
+                                drawCircle(ink,4.5f,Offset(12f,6.8f),style=pen)
+                                drawArc(ink,180f,180f,false,Offset(3f,13f),Size(18f,16f),style=pen)
+                                line(3f,21f,21f,21f)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(3.dp))
-                Text(label,fontSize=11.sp,color=ink,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
+                Text(label,fontSize=12.sp,lineHeight=18.sp,color=ink,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
             }
         }
     }

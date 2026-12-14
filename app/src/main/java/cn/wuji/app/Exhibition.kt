@@ -2,203 +2,201 @@ package cn.wuji.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import java.time.*
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.ui.geometry.*
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontFamily
+private val stampFormat = DateTimeFormatter.ofPattern("yy MM dd",Locale.ROOT)
 
 @Composable
 fun Gallery(
     active: List<Item>, demo: List<Item>, today: Long,
     open: (Item) -> Unit, search: () -> Unit, collection: (String?) -> Unit,
-    add: (String) -> Unit, camera: () -> Unit, hasItems: Boolean
+    add: (String) -> Unit, camera: () -> Unit, hasItems: Boolean, coverId:Long
 ) {
     val preview = active.isEmpty()
-    val slides = if (preview) demo.take(5) else active.take(5)
-    val short = windowDp.height < 530.dp
-    val cols = if(windowDp.width>=610.dp) 3 else 2
-    val height = if (short) 192.dp else (windowDp.width * .835f).coerceIn(266.dp,385.dp)
+    val slides = remember(active,demo,coverId) {
+        if (preview) demo.filter { it.id != -9L }
+        else albumOrder(active,coverId).take(12)
+    }
     val places = remember(active) { active.locations() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom=22.dp)) {
+    var locationSheet by rememberSaveable {mutableStateOf(false)}
+    val width = windowDp.width.coerceAtMost(760.dp)
+    val coverHeight = (width*.94f).coerceAtMost((windowDp.height*.465f).coerceIn(255.dp,450.dp))
+    val recent = remember(active,demo) {
+        if (preview) listOf(-2L,-6L,-10L,-3L,-4L,-5L,-7L,-8L).map { id->demo.first{it.id==id} }
+        else active.take(20)
+    }
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(start=21.dp,end=14.dp)
-                .height(if (short) 58.dp else 76.dp), verticalAlignment=Alignment.CenterVertically) {
-                Brand()
-                Spacer(Modifier.weight(1f))
-                IconButton(search,Modifier.background(paper,CircleShape)) {
-                    Icon(Icons.Outlined.Search,"搜索物品")
-                }
-            }
-            key(slides.first().id) {
-                val pager = rememberPagerState { slides.size }
-                HorizontalPager(pager, contentPadding=PaddingValues(horizontal=18.dp),pageSpacing=18.dp) { index ->
-                    val piece = slides[index]
-                    Exhibit(piece,today,height,index,slides.size) { open(piece) }
-                }
-                if (slides.size>1) Row(Modifier.fillMaxWidth().padding(top=12.dp),
-                    horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
-                    slides.indices.forEach { i ->
-                        val selected = i==pager.currentPage
-                        val width by animateDpAsState(if (selected) 18.dp else 5.dp,label="展品页码")
-                        Box(Modifier.height(4.dp).width(width).background(
-                            if(selected) palette.primary else quiet.copy(.24f), CircleShape
-                        ))
+            Column(Modifier.background(Brush.radialGradient(listOf(Color(0xff513223),Espresso)))
+                .fiber(.65f).padding(bottom=12.dp)) {
+                CompositionLocalProvider(LocalContentColor provides Print) {
+                    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=7.dp).heightIn(min=65.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Brand() }
+                        IconButton(search){ Icon(Icons.Outlined.Search,"搜索物品",Modifier.size(27.dp)) }
+                        VerticalDivider(Modifier.height(21.dp),color=Print.copy(.55f))
+                        IconButton(camera) { CameraGlyph() }
                     }
-                }
-            }
-            Row(Modifier.padding(horizontal=18.dp).padding(top=16.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                Button({add("")},Modifier.weight(1f).heightIn(min=52.dp),shape=RoundedCornerShape(16.dp),
-                    contentPadding=PaddingValues(horizontal=6.dp)) {
-                    Icon(Icons.Outlined.Add,null,Modifier.size(22.dp))
-                    Text("  快速收录",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-                }
-                FilledTonalButton(camera,Modifier.weight(1f).heightIn(min=52.dp),shape=RoundedCornerShape(16.dp),
-                    contentPadding=PaddingValues(horizontal=6.dp)) {
-                    CameraGlyph()
-                    Text("  拍照收录",fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-                }
-            }
-        }
-        if (!preview) {
-            item {
-                Row(Modifier.padding(start=20.dp,end=12.dp,top=15.dp).fillMaxWidth(),
-                    verticalAlignment=Alignment.CenterVertically) {
-                    Text("收纳位置",fontWeight=FontWeight.Bold,fontSize=20.sp)
-                    Spacer(Modifier.weight(1f))
-                    TextButton({collection(null)}) {
-                        Text("全部 ${active.size} 件")
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp))
-                    }
-                }
-                LazyRow(contentPadding=PaddingValues(horizontal=18.dp),
-                    horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    items(places,key={it.key}) { (place,count) ->
-                        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(paper)
-                            .clickable {collection(place)}.padding(horizontal=15.dp,vertical=14.dp),
-                            verticalAlignment=Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.LocationOn,null,Modifier.size(19.dp),tint=palette.primary)
-                            Text(place.ifBlank {"未设置位置"},Modifier.padding(horizontal=7.dp).widthIn(max=158.dp),
-                                maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=15.sp)
-                            Text(count.toString(),color=quiet,fontSize=14.sp)
+                    key(slides.first().id) {
+                        val pager = rememberPagerState { slides.size }
+                        HorizontalPager(pager,Modifier.fillMaxWidth().height(coverHeight),
+                            key={slides[it].id}) { index ->
+                            val item=slides[index]
+                            val behind = slides.getOrNull((index+1)%slides.size)
+                            AlbumCover(item,behind,today,open)
                         }
                     }
+                    val rule=Print.copy(.6f)
+                    Column(Modifier.padding(horizontal=18.dp)) {
+                        HorizontalDivider(color=rule,thickness=.65.dp)
+                        Row(Modifier.fillMaxWidth().clickable {
+                            if (preview) add("") else locationSheet=true
+                        }.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Icon(if(preview) Icons.Outlined.Add else Icons.Outlined.LocationOn,
+                                null,Modifier.size(23.dp),tint=Amber)
+                            Text(if(preview) "收录第一件物品" else "收纳位置",
+                                Modifier.weight(1f).padding(start=8.dp),fontFamily=AlbumSerif,fontSize=17.sp)
+                            if(!preview) Text(places.count{it.key.isNotBlank()}.toString()+" 处",fontFamily=AlbumSerif,fontSize=16.sp)
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null)
+                        }
+                        HorizontalDivider(color=rule,thickness=.65.dp)
+                    }
                 }
             }
         }
-        if (preview || active.size>1) item {
-            Row(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=23.dp,bottom=14.dp),
+        item {
+            Row(Modifier.fillMaxWidth().padding(start=18.dp,end=10.dp).heightIn(min=56.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                Text(if(preview)"常用物品" else "近期收录",fontSize=20.sp,fontWeight=FontWeight.Bold)
-                Spacer(Modifier.weight(1f))
-                if (preview) Text("轻点预填名称",color=quiet,fontSize=13.sp)
-            }
-        }
-        val recent = if (preview) demo.drop(1) else active.drop(1).take(6)
-        recent.chunked(cols).forEach { row ->
-            item {
-                Row(Modifier.padding(horizontal=18.dp),horizontalArrangement=Arrangement.spacedBy(13.dp)) {
-                    row.forEach { piece ->
-                        PieceTile(piece,today,Modifier.weight(1f),preview) {
-                            if(preview) add(piece.name) else open(piece)
-                        }
-                    }
-                    repeat(cols-row.size){Spacer(Modifier.weight(1f))}
+                Text(if(preview) "相册选样" else "最近收录",Modifier.weight(1f),
+                    fontFamily=AlbumSerif,fontWeight=FontWeight.Black,fontSize=24.sp)
+                TextButton({if(preview && !hasItems) add("") else collection(null)}) {
+                    Text(if(preview) { if(hasItems) "已归档" else "快速收录" } else "全部 ${active.size} 件",
+                        fontFamily=AlbumSerif,fontSize=15.sp,color=palette.onBackground)
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp))
                 }
             }
+            FilmStrip(recent,open,Modifier.padding(horizontal=12.dp))
         }
-        if(preview && hasItems) item {
-            TextButton({collection(null)},Modifier.padding(horizontal=16.dp)) {Text("前往藏品查看已归档物品")}
+        item {
+            Text(if(preview) "轻点名称，快速收录" else "常用位置",
+                Modifier.padding(start=18.dp,top=22.dp,bottom=8.dp),fontSize=18.sp,fontFamily=AlbumSerif)
+        }
+        if(preview) {
+            items(demo.chunked(3)) { row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                    row.forEach { piece ->
+                        TextButton({add(piece.name)},Modifier.weight(1f),contentPadding=PaddingValues(3.dp)) {
+                            Text(piece.name,maxLines=1,overflow=TextOverflow.Ellipsis)
+                        }
+                    }
+                    if(row.size<3) Spacer(Modifier.weight((3-row.size).toFloat()))
+                }
+            }
+        } else items(places.take(4),key={it.key}) { entry ->
+            PlaceLine(entry.key,entry.value) {collection(entry.key)}
+        }
+    }
+    if (locationSheet) {
+        androidx.compose.ui.window.Dialog({locationSheet=false}) {
+            Surface(shape=RoundedCornerShape(8.dp),color=paper) {
+                Column(Modifier.fillMaxWidth().heightIn(max=windowDp.height*.75f)) {
+                    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=5.dp).heightIn(min=64.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text("收纳位置",Modifier.weight(1f),fontFamily=AlbumSerif,fontSize=23.sp)
+                        IconButton({locationSheet=false}) {Icon(Icons.Outlined.Close,"关闭")}
+                    }
+                    LazyColumn(Modifier.weight(1f,fill=false)) {
+                        items(places,key={it.key}) { entry ->
+                            PlaceLine(entry.key,entry.value) {locationSheet=false;collection(entry.key)}
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Exhibit(item:Item,today:Long,height:Dp,index:Int,count:Int,click:()->Unit) {
-    val glow = item.tint()
-    val warm = Color(0xfff4d4ac)
-    Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(26.dp))
-        .background(Color(0xff14372f)).clickable(onClick=click)) {
-        Canvas(Modifier.matchParentSize()) {
-            val center=Offset(size.width*.56f,size.height*.44f)
-            drawRect(Brush.radialGradient(listOf(
-                lerp(Color(0xff315347),glow,.57f),lerp(Color(0xff163b31),glow,.15f),Color(0xff122c27)
-            ),center,size.maxDimension*.74f))
-            repeat(6) { i ->
-                drawCircle(warm.copy(alpha=.105f-i*.012f),size.minDimension*(.33f+i*.055f),
-                    center,style=Stroke(.75.dp.toPx()))
+private fun PlaceLine(place:String,count:Int,go:()->Unit) {
+    HorizontalDivider(Modifier.padding(horizontal=18.dp),color=palette.outlineVariant)
+    Row(Modifier.clickable(onClick=go).heightIn(min=56.dp).padding(horizontal=18.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Icon(Icons.Outlined.LocationOn,null,tint=palette.primary,modifier=Modifier.size(20.dp))
+        Text(place.ifBlank{"未设置位置"},Modifier.weight(1f).padding(horizontal=8.dp),
+            fontFamily=AlbumSerif,maxLines=2,overflow=TextOverflow.Ellipsis)
+        Text("$count 件",color=quiet)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,tint=quiet)
+    }
+}
+
+@Composable
+private fun AlbumCover(item:Item,behind:Item?,today:Long,open:(Item)->Unit) {
+    val date = if (item.id<0) LocalDate.ofEpochDay(today-11)
+        else Instant.ofEpochMilli(item.created).atZone(ZoneId.systemDefault()).toLocalDate()
+    BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
+        val w = minOf(maxWidth*.80f,maxHeight*.99f)
+        val h = maxHeight*.894f
+        if (behind!=null && behind!=item) {
+            Box(Modifier.offset(x=-w*.07f,y=4.dp).rotate(-10f).size(w*.95f,h*.84f)
+                .shadow(8.dp).background(Color(0xffe5d1b8)).padding(10.dp)) {
+                PieceArt(behind,Modifier.fillMaxSize())
             }
         }
-        PieceArt(item,Modifier.matchParentSize(),hero=true)
-        if (item.photo!=null) Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to Color.Black.copy(.66f),.3f to Color.Transparent,.5f to Color.Transparent,1f to Color.Black.copy(.83f))))
-        Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=16.dp),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).background(Color(0xffffae69),CircleShape))
-            Text(if(item.id<0)"  示例展品" else "  我的展品",color=Color.White,fontSize=13.sp)
-            Spacer(Modifier.weight(1f))
-            Text("0${index+1} / 0$count",color=Color.White.copy(.83f),fontSize=12.sp,fontFamily=FontFamily.Monospace)
-        }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=20.dp,vertical=16.dp),
-            verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(end=12.dp)) {
-                Text(item.name,color=Color.White,fontWeight=FontWeight.Bold,fontSize=24.sp,lineHeight=30.sp,
+        Column(Modifier.size(w,h).rotate(-4f).shadow(9.dp,RoundedCornerShape(3.dp))
+            .background(Print).clickable(onClickLabel="打开物品档案"){open(item)}.fiber(.45f)
+            .padding(start=13.dp,end=13.dp,top=14.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                PieceArt(item,Modifier.matchParentSize(),hero=true)
+                Text("’"+date.format(stampFormat),Modifier.align(Alignment.BottomEnd).padding(9.dp),
+                    color=Color(0xffff9936),fontFamily=AlbumMono,fontSize=14.sp,fontWeight=FontWeight.Bold,
+                    style=LocalTextStyle.current.copy(shadow=Shadow(Color.Black,Offset(1f,1f),4f)))
+            }
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(item.name,Modifier.weight(1f).padding(end=6.dp),fontFamily=AlbumSerif,
+                    fontWeight=FontWeight.Black,fontSize=21.sp,lineHeight=27.sp,color=Espresso,
                     maxLines=1,overflow=TextOverflow.Ellipsis)
-                val detail = item.heldDays(today)?.let {"已陪伴 $it 天"} ?: item.place
-                Text(listOf(item.category,detail).filter(String::isNotBlank).joinToString("   /   "),
-                    color=Color.White.copy(.84f),fontSize=13.sp,lineHeight=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }
-            Box(Modifier.size(41.dp).background(Color.White.copy(.14f),CircleShape)
-                .border(1.dp,Color.White.copy(.3f),CircleShape),contentAlignment=Alignment.Center){
-                Icon(Icons.AutoMirrored.Outlined.ArrowForward,null,tint=Color.White,modifier=Modifier.size(20.dp))
+                Text(if(item.id<0)"示例  "+item.frameNumber() else "NO. "+item.frameNumber(),
+                    color=Espresso,fontFamily=AlbumMono,fontSize=12.sp,maxLines=1)
             }
         }
+        Box(Modifier.align(Alignment.TopCenter).offset(y=maxHeight*.025f).rotate(-11f)
+            .size(w*.27f,21.dp).background(Color(0xc5ce9145)).fiber(1f)
+            .border(.6.dp,Color(0x55ffe2ac)))
     }
 }
 
 @Composable
 private fun CameraGlyph() {
-    val ink = LocalContentColor.current
-    Canvas(Modifier.size(21.dp)) {
-        val pen = Stroke(1.65.dp.toPx())
-        val w = size.width
-        drawRoundRect(ink,Offset(.05f*w,.22f*w),Size(.9f*w,.64f*w),CornerRadius(w*.13f),style=pen)
-        drawCircle(ink,w*.155f,Offset(w*.5f,w*.54f),style=pen)
-        drawLine(ink,Offset(w*.35f,.08f*w),Offset(w*.65f,.08f*w),1.65.dp.toPx())
-    }
-}
-
-@Composable
-fun PieceTile(item:Item,today:Long,modifier:Modifier,template:Boolean=false,click:()->Unit) {
-    Column(modifier.padding(bottom=17.dp).clip(RoundedCornerShape(17.dp)).clickable(onClick=click)) {
-        Box {
-            PieceArt(item,Modifier.fillMaxWidth().aspectRatio(1.26f).clip(RoundedCornerShape(18.dp)))
-            if(template) Icon(Icons.Outlined.Add,null,Modifier.align(Alignment.TopEnd).padding(8.dp)
-                .background(paper.copy(.9f),CircleShape).padding(5.dp).size(16.dp),tint=palette.primary)
+    Canvas(Modifier.size(26.dp).semantics {contentDescription="拍照收录"}) {
+        val w=size.width
+        val pen=Stroke(1.6.dp.toPx(),join=StrokeJoin.Round)
+        val body=Path().apply {
+            moveTo(.07f*w,.27f*w);lineTo(.31f*w,.27f*w);lineTo(.38f*w,.13f*w)
+            lineTo(.62f*w,.13f*w);lineTo(.69f*w,.27f*w);lineTo(.93f*w,.27f*w)
+            lineTo(.93f*w,.86f*w);lineTo(.07f*w,.86f*w);close()
         }
-        Text(item.name,Modifier.padding(start=4.dp,top=9.dp,end=4.dp),fontSize=16.sp,
-            fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
-        if(!template) Text(item.place.ifBlank {item.heldDays(today)?.let{"陪伴 $it 天"} ?: item.category},
-            Modifier.padding(start=4.dp,end=4.dp),fontSize=13.sp,color=quiet,maxLines=1,overflow=TextOverflow.Ellipsis)
+        drawPath(body,Print,style=pen)
+        drawCircle(Print,.18f*w,Offset(.5f*w,.55f*w),style=pen)
     }
 }

@@ -50,21 +50,23 @@ class MainActivity : ComponentActivity() {
 }
 
 val Day = lightColorScheme(
-    primary=Color(0xff1c5042), onPrimary=Color.White, primaryContainer=Color(0xffd5e8de),
-    onPrimaryContainer=Color(0xff133d32), secondaryContainer=Color(0xffe0ebe4),
-    onSecondaryContainer=Color(0xff204737), background=Color(0xfff8f7f3), surface=Color.White,
-    onBackground=Color(0xff192823), onSurface=Color(0xff192823), onSurfaceVariant=Color(0xff606962),
-    surfaceVariant=Color(0xffeeede6), outlineVariant=Color(0xffe2e2da), outline=Color(0xff737e78),
-    surfaceContainer=Color(0xfff5f3ee), surfaceContainerHigh=Color(0xfffaf9f6)
+    primary=Color(0xffa44012), onPrimary=Color.White, primaryContainer=Color(0xffffdec1),
+    onPrimaryContainer=Color(0xff471a09), secondaryContainer=Color(0xfff1d8ba),
+    onSecondaryContainer=Color(0xff452515), background=Color(0xfff7ecdc), surface=Color(0xfffff7e9),
+    onBackground=Color(0xff27160e), onSurface=Color(0xff28180f), onSurfaceVariant=Color(0xff684d3d),
+    surfaceVariant=Color(0xffeedfc9), outlineVariant=Color(0xffcdb69e), outline=Color(0xff937863),
+    surfaceContainer=Color(0xfff5e7d4), surfaceContainerHigh=Color(0xfffcf0dd),
+    surfaceContainerHighest=Color(0xfff2e4d3), surfaceTint=Color(0xffa44012),secondary=Color(0xff86431d)
 )
 
 val Night = darkColorScheme(
-    primary=Color(0xffa4d6be), onPrimary=Color(0xff133d32), primaryContainer=Color(0xff295844),
-    onPrimaryContainer=Color(0xffc8f3dd), secondaryContainer=Color(0xff30473d),
-    onSecondaryContainer=Color(0xffc6ead6), background=Color(0xff121a18), surface=Color(0xff1e2825),
-    onBackground=Color(0xfff4f3ec), onSurface=Color(0xfff4f3ec), onSurfaceVariant=Color(0xffbac4bd),
-    surfaceVariant=Color(0xff29342f), outlineVariant=Color(0xff374742), outline=Color(0xffa4b1a9),
-    surfaceContainer=Color(0xff24332d), surfaceContainerHigh=Color(0xff25372f)
+    primary=Color(0xffffae70), onPrimary=Color(0xff451904), primaryContainer=Color(0xff773514),
+    onPrimaryContainer=Color(0xffffe6cf), secondaryContainer=Color(0xff553523),
+    onSecondaryContainer=Print, background=Color(0xff211713), surface=Color(0xff30211b),
+    onBackground=Print, onSurface=Print, onSurfaceVariant=Color(0xffd9bfa6),
+    surfaceVariant=Color(0xff44332a), outlineVariant=Color(0xff715746), outline=Color(0xffbe9f82),
+    surfaceContainer=Color(0xff38261c), surfaceContainerHigh=Color(0xff402e24),
+    surfaceContainerHighest=Color(0xff4b392f),surfaceTint=Amber,secondary=Color(0xffffbd85)
 )
 
 class Museum(app: Application) : AndroidViewModel(app) {
@@ -74,6 +76,15 @@ class Museum(app: Application) : AndroidViewModel(app) {
         private set
     var grid by mutableStateOf(prefs.getBoolean("grid",true))
         private set
+
+    var coverId by mutableLongStateOf(prefs.getLong("cover",0L))
+        private set
+
+    fun setCover(id:Long) {
+        coverId=id
+        prefs.edit().putLong("cover",id).apply()
+        notifyUser(if(id==0L) "已恢复最新收录封面" else "已设为相册封面")
+    }
 
     fun changeView() {
         grid = !grid
@@ -147,6 +158,7 @@ class Museum(app: Application) : AndroidViewModel(app) {
 @Composable
 fun App(model:Museum) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var stats by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var edit by rememberSaveable { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf(false) }
@@ -193,11 +205,28 @@ fun App(model:Museum) {
         if (chosen != null) selected = 0L else if (search) {
             search = false
             holder.removeState("search")
-        } else tab = 0
+        } else if (stats) stats=false else tab = 0
     }
-    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+    val rootPage = !edit && chosen==null && !search && !stats
+    val album = rootPage && tab==0
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = darkMode
+    val keyboard = WindowInsets.isImeVisible
+    SideEffect {
+        val window=(view.context as? MainActivity)?.window ?: return@SideEffect
+        val controller=androidx.core.view.WindowCompat.getInsetsController(window,view)
+        controller.isAppearanceLightStatusBars= !dark && !album
+        controller.isAppearanceLightNavigationBars= !dark && (!rootPage || keyboard)
+    }
+    Surface(Modifier.fillMaxSize(),color=palette.background) {
+        if(album) Column(Modifier.fillMaxSize()) {
+            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Espresso))
+        }
+        if(rootPage && !keyboard) Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Bottom) {
+            Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(Espresso))
+        }
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment=Alignment.TopCenter) {
-            Box(Modifier.widthIn(max=760.dp).fillMaxSize()) {
+            Box(Modifier.widthIn(max=760.dp).fillMaxSize().fiber(.25f)) {
                 when {
                     !model.loaded -> if (!model.busy) Button({model.update{}},Modifier.align(Alignment.Center)) {Text("重新加载")}
                     edit -> key(sequence) {
@@ -216,6 +245,12 @@ fun App(model:Museum) {
                     search -> holder.SaveableStateProvider("search") {
                         Library(model,today,open,{begin()},search=true,exit={search=false; holder.removeState("search")})
                     }
+                    stats -> holder.SaveableStateProvider("stats") {
+                        Column {
+                            TextButton({stats=false}) { Text("‹  返回我的",fontFamily=AlbumSerif,fontSize=17.sp) }
+                            Insights(list,today,open)
+                        }
+                    }
                     else -> Column {
                         Box(Modifier.weight(1f)) {
                             Crossfade(tab, label="gallery") { page ->
@@ -225,11 +260,11 @@ fun App(model:Museum) {
                                             { place ->
                                                 holder.removeState(1)
                                                 showPlace(place)
-                                            },{ begin(it) },{begin(shoot=true)},list.isNotEmpty())
+                                            },{ begin(it) },{begin(shoot=true)},list.isNotEmpty(),model.coverId)
                                         1 -> Library(model,today,open,{begin(place=location.orEmpty())},
                                             place=location,setPlace={location=it})
-                                        2 -> Insights(list,today,open)
-                                        3 -> Settings(model)
+                                        2 -> Journal(model,today,open)
+                                        3 -> Settings(model,{stats=true},{holder.removeState(1);showPlace(null)})
                                     }
                                 }
                             }

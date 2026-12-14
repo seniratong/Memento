@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 private val chartColors = listOf(
-    Color(0xff3e7969), Color(0xffdaa77b), Color(0xff8099b1), Color(0xff8fae91),
+    Color(0xffab4b20), Color(0xffdaa77b), Color(0xff8099b1), Color(0xffa58452),
     Color(0xffab87a2), Color(0xffc58065), Color(0xffaaa79a)
 )
 
@@ -98,7 +98,7 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
         start = 20.dp, end = 20.dp, top = 18.dp, bottom = 32.dp
     )) {
         item {
-            Text("洞察", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("费用与统计", fontFamily=AlbumSerif,fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(20.dp))
             Summary(active.size, priced, total) { drill = missingPrice }
         }
@@ -119,7 +119,7 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
                 Choice("金额", priceChart) { priceChart = true }
             }
             Spacer(Modifier.height(6.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.surface)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(colors.surface)) {
                 val sum = if (priceChart) total else active.size.toLong()
                 if (sum == 0L) {
                     Text("已有价格合计为零，暂时无法计算金额占比。", Modifier.padding(18.dp),
@@ -193,10 +193,10 @@ private fun Summary(count: Int, priced: Int, total: Long, onMissing: () -> Unit)
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val amount = if (priced > 0) "¥ ${money(total)}" else "—"
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(if (dark) Color(0xff1c453b) else Color(0xff194638))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+            .background(if (dark) Color(0xff452c1e) else Espresso)
             .drawBehind {
-                repeat(14) { i ->
+                repeat(6) { i ->
                     drawCircle(Color.White.copy(alpha = 0.12f),
                         54.dp.toPx() + i * 5.dp.toPx(),
                         Offset(size.width - 2.dp.toPx() * i, -12.dp.toPx() + 1.dp.toPx() * i),
@@ -204,7 +204,7 @@ private fun Summary(count: Int, priced: Int, total: Long, onMissing: () -> Unit)
                 }
             }.padding(horizontal = 22.dp).padding(top = 22.dp, bottom = if (priced < count) 8.dp else 22.dp)
     ) {
-        Text("在用物品购入总额", fontSize = 14.sp, color = Color(0xffcce0d6))
+        Text("在用物品购入总额", fontSize = 14.sp, color = Color(0xffffd7af))
         Text(amount, Modifier.padding(vertical = 8.dp), color = Color.White,
             fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp,
             fontSize = when {
@@ -212,7 +212,7 @@ private fun Summary(count: Int, priced: Int, total: Long, onMissing: () -> Unit)
                 amount.length <= 15 -> 26.sp
                 else -> 20.sp
             })
-        Text("在用 $count 件  ·  已记录价格 $priced 件", fontSize = 13.sp, color = Color(0xffe0efe5))
+        Text("在用 $count 件  ·  已记录价格 $priced 件", fontSize = 13.sp, color = Color(0xfff9ddc3))
         if (priced < count) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onMissing).heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically) {
