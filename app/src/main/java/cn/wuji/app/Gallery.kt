@@ -2,19 +2,15 @@ package cn.wuji.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.geometry.*
@@ -194,10 +190,7 @@ fun Dock(tab:Int, go:(Int)->Unit, add:()->Unit) {
         verticalAlignment=Alignment.CenterVertically) {
         labels.forEachIndexed { i,label ->
             if(i==2) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
-                FilledIconButton(add,Modifier.size(48.dp),shape=CircleShape,
-                    colors=IconButtonDefaults.filledIconButtonColors(containerColor=Color(0xffbf5319),contentColor=Print)) {
-                    Icon(Icons.Outlined.Add,"添加物品",Modifier.size(28.dp))
-                }
+                ShutterKey(add)
             }
             val active = i==tab
             val ink = if(active) Amber else Print

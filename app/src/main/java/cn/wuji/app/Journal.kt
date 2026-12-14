@@ -7,8 +7,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,7 +16,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,20 +68,17 @@ fun Journal(model: Museum, today: Long, open: (Item) -> Unit) {
             listOf(-1L, -6L, -10L).mapNotNull { examples[it] }
         } else events.map { it.item }.distinctBy { it.id }
     }
-    // A temporary one-row list would clamp the restored scroll position on return from detail.
+    // Keep the same header through quick taps. Loading must not clamp the restored scroll position.
     val state = key(month) { rememberLazyListState() }
-    if (entries == null && !failed) {
-        Column {
-            MonthHeader(month, preview, { picking = true }) { selected = it.toString() }
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        return
-    }
-    LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(bottom = 24.dp)) {
+    val loading = entries == null && !failed
+    val loadingState = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize(), state = if (loading) loadingState else state,
+        contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             MonthHeader(month, preview, { picking = true }) { selected = it.toString() }
         }
         when {
+            loading -> item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             failed -> item {
                 Box(Modifier.fillMaxWidth().padding(top = 36.dp), contentAlignment = Alignment.Center) {
                     TextButton({ retry++ }) { Text("足迹读取失败，点击重试") }
@@ -119,12 +116,12 @@ private fun MonthHeader(month: YearMonth, preview: Boolean, pick: () -> Unit, ch
             Text("时光回看", Modifier.weight(1f), fontFamily = AlbumSerif, fontWeight = FontWeight.Black,
                 fontSize = if (compact) 29.sp else 36.sp, lineHeight = 44.sp)
             if (preview) Text("示例", color = palette.primary, fontSize = 14.sp)
-            IconButton(pick) { Icon(Icons.Outlined.DateRange, "选择月份", Modifier.size(27.dp)) }
+            CalendarKey(pick)
         }
         HorizontalDivider(color = quiet.copy(alpha = .56f), thickness = .7.dp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             JournalArrow(false, "上个月", month > YearMonth.of(1, 1)) { change(month.minusMonths(1)) }
-            Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = pick),
+            Box(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "选择月份", onClick = pick),
                 contentAlignment = Alignment.Center) {
                 Text("${month.year} 年 ${month.monthValue} 月", fontFamily = AlbumSerif,
                     fontWeight = FontWeight.SemiBold, fontSize = if (compact) 20.sp else 23.sp,
@@ -138,20 +135,6 @@ private fun MonthHeader(month: YearMonth, preview: Boolean, pick: () -> Unit, ch
             }
         }
         HorizontalDivider(color = quiet.copy(alpha = .56f), thickness = .7.dp)
-    }
-}
-
-@Composable
-private fun JournalArrow(forward: Boolean, label: String, enabled: Boolean, click: () -> Unit) {
-    IconButton(click, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
-        val ink = LocalContentColor.current
-        Canvas(Modifier.size(18.dp)) {
-            val offset = if (forward) 3.dp.toPx() else -3.dp.toPx()
-            val tip = Offset(center.x + offset, center.y)
-            for (y in listOf(2.dp.toPx(), size.height - 2.dp.toPx())) {
-                drawLine(ink, Offset(center.x - offset, y), tip, 1.5.dp.toPx(), StrokeCap.Round)
-            }
-        }
     }
 }
 
@@ -193,7 +176,7 @@ private fun JournalRow(event: JournalEntry, showDay: Boolean, open: (Item) -> Un
 @Composable
 private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Unit, choose: (YearMonth) -> Unit) {
     var year by rememberSaveable { mutableIntStateOf(month.year) }
-    AlertDialog(onDismissRequest = dismiss, containerColor = paper,
+    AlertDialog(onDismissRequest = dismiss, containerColor = paper, shape = RoundedCornerShape(12.dp),
         title = {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 JournalArrow(false, "上一年", year > 1) { year-- }
@@ -204,14 +187,25 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Uni
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                val cutout = paper
                 repeat(4) { row ->
                     Row {
                         repeat(3) { col ->
                             val date = YearMonth.of(year, row * 3 + col + 1)
                             val active = date == month
-                            TextButton({ choose(date) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                colors = if (active) ButtonDefaults.buttonColors() else ButtonDefaults.textButtonColors()) {
-                                Text("${date.monthValue}月", fontSize = 16.sp)
+                            val ink = if (active) palette.onPrimary else palette.onSurface
+                            val face = if (active) palette.primary else palette.surfaceContainer
+                            Box(Modifier.weight(1f).heightIn(min = 50.dp)
+                                .semantics { selected = active }
+                                .clickable(role = Role.Button) { choose(date) }
+                                .padding(3.dp).clip(RoundedCornerShape(4.dp))
+                                .background(face).drawBehind {
+                                    drawCircle(cutout, 3.dp.toPx(), Offset(0f, center.y))
+                                    drawCircle(cutout, 3.dp.toPx(), Offset(size.width, center.y))
+                                }.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center) {
+                                Text("${date.monthValue} 月", fontSize = 16.sp, lineHeight = 24.sp,
+                                    fontFamily = AlbumSerif, fontWeight = FontWeight.SemiBold, color = ink)
                             }
                         }
                     }
@@ -219,6 +213,10 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Uni
             }
         },
         dismissButton = { TextButton(dismiss) { Text("取消") } },
-        confirmButton = { TextButton({ choose(current) }) { Text("回到本月") } }
+        confirmButton = {
+            Button({ choose(current) }, shape = RoundedCornerShape(5.dp)) {
+                Text("回到本月", fontFamily = AlbumSerif, fontWeight = FontWeight.Bold)
+            }
+        }
     )
 }
