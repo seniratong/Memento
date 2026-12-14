@@ -181,7 +181,10 @@ fun App(model:Museum) {
     // Deliver the result to the current Activity even if it rotated during a save.
     LaunchedEffect(model.saved) {
         val receipt = model.saved ?: return@LaunchedEffect
-        if (receipt.nextPlace != null) begin(place=receipt.nextPlace)
+        if (receipt.nextPlace != null) {
+            selected = 0L
+            begin(place=receipt.nextPlace)
+        }
         else {
             edit = false
             selected = receipt.id
@@ -230,7 +233,7 @@ fun App(model:Museum) {
                 when {
                     !model.loaded -> if (!model.busy) Button({model.update{}},Modifier.align(Alignment.Center)) {Text("重新加载")}
                     edit -> key(sequence) {
-                        val initial = remember { chosen ?: Item(name=draftName,place=draftPlace) }
+                        val initial = remember { chosen?.takeIf { it.id>0 } ?: Item(name=draftName,place=draftPlace) }
                         val saving = model.busy || model.saved != null
                         Editor(initial, list, {edit=false}, camera, saving, model::discardPhoto, model::submit)
                         if (saving) {
@@ -241,7 +244,7 @@ fun App(model:Museum) {
                             })
                         }
                     }
-                    chosen != null -> Detail(model,chosen,today,{selected=0L},{begin()})
+                    chosen != null -> Detail(model,chosen,today,{selected=0L},{begin(name=chosen.name)})
                     search -> holder.SaveableStateProvider("search") {
                         Library(model,today,open,{begin()},search=true,exit={search=false; holder.removeState("search")})
                     }
@@ -260,7 +263,7 @@ fun App(model:Museum) {
                                             { place ->
                                                 holder.removeState(1)
                                                 showPlace(place)
-                                            },{ begin(it) },{begin(shoot=true)},list.isNotEmpty(),model.coverId)
+                                            },{ name,place -> begin(name,place) },{begin(shoot=true)},list.isNotEmpty(),model.coverId)
                                         1 -> Library(model,today,open,{begin(place=location.orEmpty())},
                                             place=location,setPlace={location=it})
                                         2 -> Journal(model,today,open)

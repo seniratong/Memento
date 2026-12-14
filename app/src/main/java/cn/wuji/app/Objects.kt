@@ -22,6 +22,10 @@ fun drawObject(canvas: Canvas, kind: String, width: Float, height: Float) {
         "laptop" -> laptopArt
         "watch" -> watchArt
         "shoes" -> shoesArt
+        "cassette" -> cassetteArt
+        "keys" -> keysArt
+        "mug" -> mugArt
+        "wallet" -> walletArt
         else -> boxArt
     }
     val scale = minOf(width / drawing.width, height / drawing.height)
@@ -54,6 +58,10 @@ private val phoneArt by study(312, 390) { phone() }
 private val laptopArt by study(432, 306) { laptop() }
 private val watchArt by study(306, 390) { watch() }
 private val shoesArt by study(428, 266) { shoes() }
+private val cassetteArt by study(416, 340) { cassette() }
+private val keysArt by study(364, 356) { keys() }
+private val mugArt by study(378, 328) { mug() }
+private val walletArt by study(402, 324) { wallet() }
 
 private class Studio(val c: Canvas) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
@@ -640,4 +648,235 @@ private fun Studio.runner(teal: Int, dark: Int) {
     }
     round(48, 186, 61, 11, 5, vertical(186, 197, dark, teal))
     round(53, 188, 45, 2, 1, solid(0xf4ffef, 99))
+}
+
+private fun Studio.mug() {
+    shadow(181, 273, 171, 44, 81)
+    shadow(155, 274, 121, 28, 127)
+    val handle: Path.() -> Unit = {
+        moveTo(249f, 119f)
+        cubicTo(360f, 68f, 378f, 219f, 248f, 233f)
+    }
+    path(stroke(solid(0x8f806a), 29f), handle)
+    path(stroke(horizontal(257, 353, 0x8b7961, 0xece1c6, 0xfffcee, 0xb3a992), 26f), handle)
+    c.save()
+    c.translate(0f, -7f)
+    path(stroke(solid(0xffffff, 160), 4f), handle)
+    c.restore()
+    val navy = intArrayOf(0x0d2330, 0x3e6270, 0x183b4a, 0x091824, 0x273e4c)
+    ellipse(154, 259, 109, 34, horizontal(45, 263, *navy))
+    path(horizontal(34, 274, 0xb5a789, 0xf8f1da, 0xfffeef, 0xfff9e6, 0xe7dbc0, 0xb7aa90, 0xd5c9ae)) {
+        moveTo(34f, 77f)
+        lineTo(274f, 77f)
+        lineTo(266f, 255f)
+        cubicTo(261f, 298f, 47f, 298f, 42f, 255f)
+        close()
+    }
+    path(solid(0xffffff, 127)) {
+        moveTo(61f, 106f)
+        lineTo(74f, 110f)
+        lineTo(77f, 249f)
+        quadTo(72f, 252f, 66f, 243f)
+    }
+    // A screen-printed sunset with two layers of mountains.
+    disk(152, 191, 47, solid(0xd86837))
+    for (y in 181..212 step 9) round(104, y, 96, 3, 0, solid(0xfff6e2))
+    polygon(solid(0x57736e), 83, 222, 126, 175, 153, 202, 167, 188, 216, 227)
+    polygon(solid(0xfff7dd), 108, 195, 126, 175, 142, 191, 129, 187, 124, 192, 122, 187)
+    polygon(solid(0x1a454a), 82, 227, 109, 206, 134, 216, 180, 181, 224, 227)
+    polygon(solid(0xfff7dd), 161, 196, 180, 181, 197, 199, 183, 193, 178, 197, 175, 192)
+    for (x in listOf(93, 206, 217)) {
+        val y = if (x == 206) 186 else 194
+        for (i in 0..2) polygon(solid(0x163c41), x, y+i*9, x-8-i, y+15+i*9, x+8+i, y+15+i*9)
+    }
+    c.drawArc(RectF(54f, 200f, 254f, 247f), 28f, 124f, false, stroke(solid(0x244c4d), 3f))
+    ellipse(154, 79, 124, 49, horizontal(30, 278, *navy))
+    ellipse(154, 75, 122, 46, stroke(solid(0x56717a), 3f))
+    ellipse(154, 75, 114, 39, horizontal(42, 266, 0x8a7e65, 0xcabca0, 0xfff7e1))
+    c.save()
+    c.clipPath(Path().apply { addOval(RectF(40f, 36f, 268f, 114f), Path.Direction.CW) })
+    ellipse(154, 95, 113, 37, vertical(58, 118, 0x9b5726, 0x482510, 0x231711, 0x65301c))
+    c.drawArc(RectF(48f, 61f, 260f, 122f), 196f, 60f, false, stroke(solid(0xf3c384, 158), 2f))
+    ellipse(106, 76, 19, 3, solid(0xffe3ae, 75))
+    c.restore()
+}
+
+private fun Studio.wallet() {
+    c.save()
+    c.rotate(-12f, 201f, 162f)
+    shadow(207, 251, 180, 36, 101)
+    shadow(205, 263, 152, 16, 128)
+    // Folded layers, card edges and waxed saddle stitching.
+    round(42, 60, 317, 207, 24, vertical(60, 267, 0x5c2f17, 0x9a4c25, 0x51200f))
+    round(63, 62, 291, 199, 19, solid(0x32150c))
+    round(89, 49, 224, 61, 9, horizontal(89, 313, 0xe6d3a2, 0xfff6d9, 0xb9a172))
+    round(110, 56, 225, 52, 8, horizontal(110, 335, 0x365a52, 0x648176, 0x24433a))
+    round(54, 69, 299, 186, 16, vertical(226, 255, 0xa9562a, 0x47200f, 0xae6131, 0x512612))
+    round(41, 66, 315, 181, 20, solid(0x441a0c))
+    round(40, 63, 43, 197, 19, horizontal(40, 83, 0x622710, 0xb46736, 0xcb7d46, 0x9f4f23))
+    round(58, 62, 297, 180, 17, shade(82, 55, 249, 259,
+        0x97471e, 0xc27742, 0xad5928, 0x8f3c18, 0x723114))
+    val random = kotlin.random.Random(81)
+    repeat(2) { layer ->
+        val grain = FloatArray(6800) {
+            if (it % 2 == 0) 52f + 289*random.nextFloat() else 72f + 159*random.nextFloat()
+        }
+        c.drawPoints(grain, stroke(solid(if (layer == 0) 0xffdeb0 else 0x371406, 37), 1.3f))
+    }
+    round(52, 73, 292, 158, 12, stroke(solid(0x511e0c, 175), 2f))
+    for (y in listOf(73, 231)) for (x in 64..327 step 10) {
+        round(x-1, y-2, 9, 4, 2, solid(0x421e0f, 174))
+        round(x, y-1, 7, 2, 1, solid(0xf7bf7f))
+    }
+    for (x in listOf(52, 344)) for (y in 86..215 step 10) {
+        round(x-1, y, 2, 7, 1, solid(0xe9ad72))
+    }
+    shadow(303, 173, 80, 41, 127)
+    round(252, 122, 113, 68, 30, solid(0x4a200c))
+    round(251, 117, 114, 68, 30, vertical(117, 185, 0xd1834b, 0xa95322, 0x7d3514))
+    round(258, 124, 100, 54, 25, stroke(solid(0xe79d63, 175), 1.5f))
+    disk(286, 153, 22, solid(0x552109))
+    disk(285, 150, 21, shade(272, 134, 300, 169, 0x915426, 0xffecae, 0x96531c, 0xf2c778))
+    disk(285, 150, 17, vertical(133, 167, 0xc08b43, 0xffdb8a, 0x966129))
+    ellipse(281, 141, 8, 3, solid(0xfff4cf, 145))
+    c.restore()
+}
+
+private fun Studio.keys() {
+    val silver = intArrayOf(0x555654, 0xcccac0, 0xfefef7, 0x8d8f8b, 0x545451, 0xe0ded4)
+    val brass = intArrayOf(0x88501e, 0xffdb8f, 0xffefbc, 0xc4893e, 0xa56b21, 0xffdfa0)
+    shadow(180, 96, 78, 50, 52)
+    disk(176, 81, 49, stroke(solid(0x4d463d), 12f))
+    disk(176, 78, 49, stroke(shade(140, 27, 199, 130, *silver), 11f))
+    disk(176, 78, 46, stroke(solid(0xfffdee, 148), 1.5f))
+    c.save()
+    c.translate(132f, 100f)
+    c.rotate(28f)
+    shadow(9, 91, 57, 111, 92)
+    round(-42, -15, 84, 187, 40, solid(0x42200f))
+    round(-42, -21, 84, 187, 40, shade(-33, 9, 35, 156, 0xd08b50, 0x904022, 0x673016))
+    round(-35, -14, 70, 173, 35, stroke(solid(0x491d0e), 2f))
+    round(-34, -13, 68, 171, 34, stroke(solid(0xf0c18a, 143), 1.5f))
+    disk(0, 0, 15, shade(-11, -10, 11, 10, *brass))
+    disk(0, 0, 10, solid(0x2b1911))
+    disk(0, 115, 11, shade(-6, 106, 6, 124, *brass))
+    disk(0, 115, 8, stroke(solid(0x5e3116, 140), 1.3f))
+    c.restore()
+    fun key(x: Int, y: Int, angle: Float, metal: IntArray, dark: Int) {
+        c.save()
+        c.translate(x.toFloat(), y.toFloat())
+        c.rotate(angle)
+        shadow(3, 31, 56, 54, 105)
+        shadow(4, 127, 29, 98, 90)
+        val blade = intArrayOf(-18, 45, 18, 45, 18, 83, 10, 83, 10, 102, 4, 109,
+            11, 117, 11, 132, 2, 141, 10, 149, 10, 161, 4, 167, 10, 176,
+            10, 185, -2, 198, -14, 188, -14, 83, -18, 83)
+        c.save()
+        c.translate(3f, 3f)
+        polygon(solid(dark), *blade)
+        c.restore()
+        polygon(horizontal(-15, 15, *metal), *blade)
+        round(-8, 76, 5, 109, 2, solid(dark, 161))
+        round(-9, 76, 2, 109, 1, solid(0xfff8da, 197))
+        round(-21, 67, 42, 10, 2, vertical(67, 77, *metal))
+        round(-41, -16, 86, 81, 34, solid(dark))
+        round(-43, -20, 86, 81, 34, shade(-26, -12, 36, 67, *metal))
+        round(-36, -14, 72, 68, 29, stroke(solid(dark, 136), 1.7f))
+        disk(0, 0, 11, vertical(-11, 11, dark, 0xfffaeb))
+        disk(0, 0, 9, solid(0x312920))
+        for (i in -2..2) round(-21+i*i, 29+i*5, 42-i*i*2, 2, 1, solid(dark, 158))
+        c.restore()
+    }
+    key(213, 110, -34f, silver, 0x565856)
+    key(177, 127, -3f, brass, 0x70441a)
+    // Only the front spans of the split ring cross the eyelets.
+    for ((start, sweep) in listOf(8f to 33f, 57f to 32f, 154f to 35f)) {
+        val ring = RectF(127f, 29f, 225f, 127f)
+        c.drawArc(ring, start, sweep, false, stroke(solid(0x534c40), 12f))
+        c.drawArc(ring, start, sweep, false, stroke(vertical(48, 130, *silver), 10f))
+        c.drawArc(ring, start, sweep, false, stroke(solid(0xfffdf5, 183), 2f))
+    }
+}
+
+private fun Studio.cassette() {
+    // The leads curve behind the case and return to the earbuds in the foreground.
+    val leads: Path.() -> Unit = {
+        moveTo(80f, 117f)
+        cubicTo(81f, 37f, 382f, 20f, 393f, 137f)
+        cubicTo(405f, 257f, 290f, 205f, 235f, 293f)
+        moveTo(318f, 80f)
+        cubicTo(363f, 107f, 409f, 227f, 343f, 249f)
+        quadTo(306f, 262f, 294f, 301f)
+    }
+    c.save()
+    c.translate(2f, 5f)
+    path(stroke(solid(0x462612, 48), 7f), leads)
+    c.restore()
+    path(stroke(solid(0x9a8873), 6f), leads)
+    path(stroke(solid(0xfff7e7), 4f), leads)
+
+    c.save()
+    c.rotate(-13f, 190f, 156f)
+    shadow(198, 240, 176, 33, 105)
+    shadow(193, 246, 154, 14, 119)
+    val steel = intArrayOf(0x716e67, 0xd9d7cf, 0xfffdf3, 0xbab8af, 0x74716b)
+    for (x in listOf(95, 137, 194, 230)) {
+        round(x, 51, 31, 21, 4, vertical(51, 72, 0x716f6b, 0x272826, 0x100f0e))
+        round(x+2, 52, 27, 3, 1, solid(0x96958c))
+    }
+    round(269, 56, 23, 13, 3, vertical(56, 69, 0xff9757, 0xe24920, 0x913419))
+    round(42, 77, 298, 172, 12, horizontal(42, 340, 0x26231f, 0x575550, 0x21201e, 0x454441, 0x171615))
+    round(58, 228, 264, 16, 3, stroke(solid(0x111111), 1.4f))
+    for (x in 267..310 step 5) round(x, 233, 3, 8, 1, solid(0x10100e))
+    round(40, 64, 299, 167, 11, horizontal(40, 339, *steel))
+    round(40, 63, 297, 160, 10, vertical(63, 223, *steel))
+    round(42, 65, 293, 155, 8, shade(48, 88, 322, 175,
+        0xd1cfc5, 0xaaa8a1, 0xdad8cd, 0xf9f6ed, 0xb0afa9))
+    val random = kotlin.random.Random(96)
+    repeat(340) {
+        val x = 46 + random.nextInt(218)
+        round(x, 69 + random.nextInt(146), random.nextInt(10, 66), 1, 0,
+            solid(if (it % 2 == 0) 0x514637 else 0xffffff, 18))
+    }
+    for (x in listOf(50, 327)) {
+        round(x, 66, 2, 153, 1, solid(0x524f49, 103))
+        round(x+2, 66, 1, 153, 0, solid(0xffffff, 193))
+    }
+    // Tinted acrylic over two unequal tape packs.
+    round(118, 108, 186, 58, 6, vertical(108, 166, 0x565450, 0xfffcf3))
+    round(120, 110, 182, 54, 5, solid(0x201e1a))
+    c.save()
+    c.clipRect(122f, 112f, 300f, 162f)
+    round(122, 112, 178, 50, 0, vertical(112, 162, 0x302d28, 0x6e614d))
+    for (x in listOf(151, 271)) {
+        val pack = if (x == 151) 46 else 31
+        disk(x, 145, pack, vertical(104, 170, 0x171311, 0x39271b))
+        for (r in 21 until pack step 4) disk(x, 145, r, stroke(solid(0xac855f, 58), .7f))
+        disk(x, 145, 17, vertical(128, 162, *steel))
+        disk(x, 145, 13, solid(0x171713))
+        repeat(6) {
+            round(x-2, 131, 4, 6, 1, solid(0xd6d0bc))
+            c.rotate(60f, x.toFloat(), 145f)
+        }
+    }
+    for (x in 201..231 step 5) round(x, 130, 1, if (x % 10 == 1) 8 else 4, 0, solid(0xeae0cc, 180))
+    polygon(solid(0xfdf9ed, 35), 122, 112, 235, 112, 194, 162, 122, 162)
+    polygon(solid(0xfff6e2, 46), 266, 112, 300, 112, 300, 162, 230, 162)
+    c.restore()
+    for (i in 0..6) round(67+i*5, 177, 2, 24, 1, solid(0x56544c))
+    round(267, 189, 32, 5, 2, solid(0x484641))
+    round(267, 189, 10, 5, 2, solid(0xe45828))
+    c.restore()
+
+    for ((x, y) in listOf(230 to 293, 290 to 302)) {
+        shadow(x, y+14, 34, 12, 83)
+        c.save()
+        c.translate(x.toFloat(), y.toFloat())
+        c.rotate(if (x == 230) 41f else 24f)
+        round(-7, -41, 14, 44, 6, horizontal(-7, 7, 0xc2b49c, 0xfffef4, 0xa39480))
+        ellipse(0, 0, 21, 18, shade(-10, -14, 7, 18, 0xfffcf3, 0xeee6d4, 0x938674))
+        ellipse(-5, -5, 10, 4, solid(0xffffff, 174))
+        for (i in -2..2) disk(i*3, 6-i*i/2, 1, solid(0x564d42))
+        c.restore()
+    }
 }

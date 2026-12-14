@@ -182,25 +182,41 @@ class Store(context: Context, dbName: String = "wuji.db") :
 
     @Synchronized
     fun relocate(item: Item, place: String, today: Long) {
-        val destination = place.trim()
+        moveItems(setOf(item.id), place.trim(), today, activeOnly = false)
+    }
+
+    @Synchronized
+    fun relocateActive(ids: Set<Long>, place: String, today: Long): Int {
+        require(ids.isNotEmpty() && place.isNotBlank())
+        return moveItems(ids, place.trim(), today, activeOnly = true)
+    }
+
+    private fun moveItems(ids: Set<Long>, destination: String, today: Long, activeOnly: Boolean): Int {
         require(destination.length <= 120)
         val db = writableDatabase
+        val values = ContentValues().apply { put("place", destination) }
         db.beginTransaction()
         try {
-            if (recordMove(item.id, destination, today)) {
-                val values = ContentValues().apply { put("place", destination) }
-                check(db.update("items", values, "id=?", arrayOf(item.id.toString())) == 1)
+            var moved = 0
+            for (id in ids) {
+                if (!recordMove(id, destination, today, activeOnly)) continue
+                check(db.update("items", values, "id=?", arrayOf(id.toString())) == 1)
+                moved++
             }
             db.setTransactionSuccessful()
+            return moved
         } finally {
             db.endTransaction()
         }
     }
 
-    private fun recordMove(id: Long, destination: String, day: Long): Boolean {
+    private fun recordMove(id: Long, destination: String, day: Long, activeOnly: Boolean = false): Boolean {
         val previous = readableDatabase.rawQuery(
-            "SELECT place FROM items WHERE id=?", arrayOf(id.toString())
-        ).use { check(it.moveToFirst()); it.getString(0) }
+            "SELECT place,archived FROM items WHERE id=?", arrayOf(id.toString())
+        ).use {
+            check(it.moveToFirst() && (!activeOnly || it.getInt(1) == 0))
+            it.getString(0)
+        }
         if (previous == destination) return false
         val description = when {
             destination.isEmpty() -> "清除存放位置 · $previous"

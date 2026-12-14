@@ -1,6 +1,9 @@
 package cn.wuji.app
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.util.lerp
+import kotlin.math.absoluteValue
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.*
@@ -17,6 +20,9 @@ import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,27 +37,28 @@ private val stampFormat = DateTimeFormatter.ofPattern("yy MM dd",Locale.ROOT)
 fun Gallery(
     active: List<Item>, demo: List<Item>, today: Long,
     open: (Item) -> Unit, search: () -> Unit, collection: (String?) -> Unit,
-    add: (String) -> Unit, camera: () -> Unit, hasItems: Boolean, coverId:Long
+    add: (String,String) -> Unit, camera: () -> Unit, hasItems: Boolean, coverId:Long
 ) {
     val preview = active.isEmpty()
     val slides = remember(active,demo,coverId) {
         if (preview) demo.filter { it.id != -9L }
         else albumOrder(active,coverId).take(12)
     }
-    val places = remember(active) { active.locations() }
+    val places = remember(active) { shelves(active) }
+    var templates by rememberSaveable { mutableStateOf(false) }
     var locationSheet by rememberSaveable {mutableStateOf(false)}
     val width = windowDp.width.coerceAtMost(760.dp)
-    val coverHeight = (width*.94f).coerceAtMost((windowDp.height*.465f).coerceIn(255.dp,450.dp))
-    val recent = remember(active,demo) {
+    val coverHeight = (width*.91f).coerceAtMost((windowDp.height*.465f).coerceIn(255.dp,450.dp))
+    val recent = remember(active,demo,slides) {
         if (preview) listOf(-2L,-6L,-10L,-3L,-4L,-5L,-7L,-8L).map { id->demo.first{it.id==id} }
-        else active.take(20)
+        else active.filterNot { it.id == slides.first().id }.take(20)
     }
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(bottom=24.dp)) {
         item {
             Column(Modifier.background(Brush.radialGradient(listOf(Color(0xff513223),Espresso)))
                 .fiber(.65f).padding(bottom=12.dp)) {
                 CompositionLocalProvider(LocalContentColor provides Print) {
-                    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=7.dp).heightIn(min=65.dp),
+                    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=7.dp).heightIn(min=60.dp),
                         verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { Brand() }
                         IconButton(search){ Icon(Icons.Outlined.Search,"搜索物品",Modifier.size(27.dp)) }
@@ -64,20 +71,34 @@ fun Gallery(
                             key={slides[it].id}) { index ->
                             val item=slides[index]
                             val behind = slides.getOrNull((index+1)%slides.size)
-                            AlbumCover(item,behind,today,open)
+                            Box(Modifier.graphicsLayer {
+                                val d = ((pager.currentPage - index) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f,1f)
+                                scaleX = lerp(1f,.91f,d)
+                                scaleY = scaleX
+                                rotationZ = (if(index < pager.currentPage) -3f else 3f) * d
+                                alpha = lerp(1f,.55f,d)
+                            }) { AlbumCover(item,behind,today,open) }
+                        }
+                        if (slides.size>1) Row(Modifier.fillMaxWidth().padding(bottom=10.dp),
+                            horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
+                            slides.indices.forEach { i ->
+                                val selected = i==pager.currentPage
+                                val length by animateDpAsState(if(selected) 17.dp else 4.dp,label="当前相纸")
+                                Box(Modifier.width(length).height(3.dp).background(if(selected) Amber else Print.copy(.38f),CircleShape))
+                            }
                         }
                     }
                     val rule=Print.copy(.6f)
                     Column(Modifier.padding(horizontal=18.dp)) {
                         HorizontalDivider(color=rule,thickness=.65.dp)
                         Row(Modifier.fillMaxWidth().clickable {
-                            if (preview) add("") else locationSheet=true
+                            if (preview) add("","") else locationSheet=true
                         }.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {
                             Icon(if(preview) Icons.Outlined.Add else Icons.Outlined.LocationOn,
                                 null,Modifier.size(23.dp),tint=Amber)
-                            Text(if(preview) "收录第一件物品" else "收纳位置",
+                            Text(if(preview) (if(hasItems) "收录新物品" else "收录第一件物品") else "收纳位置",
                                 Modifier.weight(1f).padding(start=8.dp),fontFamily=AlbumSerif,fontSize=17.sp)
-                            if(!preview) Text(places.count{it.key.isNotBlank()}.toString()+" 处",fontFamily=AlbumSerif,fontSize=16.sp)
+                            if(!preview) Text(places.count{it.place.isNotBlank()}.let { if(it==0) "待整理" else "$it 处" },fontFamily=AlbumSerif,fontSize=16.sp)
                             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null)
                         }
                         HorizontalDivider(color=rule,thickness=.65.dp)
@@ -85,74 +106,93 @@ fun Gallery(
                 }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth().padding(start=18.dp,end=10.dp).heightIn(min=56.dp),
-                verticalAlignment=Alignment.CenterVertically) {
-                Text(if(preview) "相册选样" else "最近收录",Modifier.weight(1f),
-                    fontFamily=AlbumSerif,fontWeight=FontWeight.Black,fontSize=24.sp)
-                TextButton({if(preview && !hasItems) add("") else collection(null)}) {
-                    Text(if(preview) { if(hasItems) "已归档" else "快速收录" } else "全部 ${active.size} 件",
-                        fontFamily=AlbumSerif,fontSize=15.sp,color=palette.onBackground)
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp))
+        if (recent.isNotEmpty()) {
+            item {
+                SectionTitle(if(preview) "相册选样" else "最近收录",
+                    if(preview) (if(hasItems) "已归档" else "按名称收录") else "全部 ${active.size} 件") {
+                    if(preview && !hasItems) templates=true else collection(null)
                 }
+                FilmStrip(recent,open,Modifier.padding(horizontal=12.dp))
             }
-            FilmStrip(recent,open,Modifier.padding(horizontal=12.dp))
         }
-        item {
-            Text(if(preview) "轻点名称，快速收录" else "常用位置",
-                Modifier.padding(start=18.dp,top=22.dp,bottom=8.dp),fontSize=18.sp,fontFamily=AlbumSerif)
-        }
-        if(preview) {
-            items(demo.chunked(3)) { row ->
-                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-                    row.forEach { piece ->
-                        TextButton({add(piece.name)},Modifier.weight(1f),contentPadding=PaddingValues(3.dp)) {
-                            Text(piece.name,maxLines=1,overflow=TextOverflow.Ellipsis)
-                        }
-                    }
-                    if(row.size<3) Spacer(Modifier.weight((3-row.size).toFloat()))
-                }
+        if(!preview) {
+            item {
+                SectionTitle("常用位置","快速收录") { templates=true }
             }
-        } else items(places.take(4),key={it.key}) { entry ->
-            PlaceLine(entry.key,entry.value) {collection(entry.key)}
+            items(places.take(4),key={it.place}) { shelf ->
+                ShelfRow(shelf,{collection(shelf.place)})
+            }
         }
     }
-    if (locationSheet) {
-        androidx.compose.ui.window.Dialog({locationSheet=false}) {
-            Surface(shape=RoundedCornerShape(8.dp),color=paper) {
-                Column(Modifier.fillMaxWidth().heightIn(max=windowDp.height*.75f)) {
-                    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=5.dp).heightIn(min=64.dp),
-                        verticalAlignment=Alignment.CenterVertically) {
-                        Text("收纳位置",Modifier.weight(1f),fontFamily=AlbumSerif,fontSize=23.sp)
-                        IconButton({locationSheet=false}) {Icon(Icons.Outlined.Close,"关闭")}
-                    }
-                    LazyColumn(Modifier.weight(1f,fill=false)) {
-                        items(places,key={it.key}) { entry ->
-                            PlaceLine(entry.key,entry.value) {locationSheet=false;collection(entry.key)}
-                        }
-                    }
-                }
-            }
+    if (locationSheet) ShelfSheet(places,{locationSheet=false}, {collection(it)},{add("",it)})
+    if (templates) TemplateSheet(demo,{templates=false}) { add(it,"") }
+}
+
+@Composable
+private fun SectionTitle(title:String,action:String,click:()->Unit) {
+    Row(Modifier.fillMaxWidth().padding(start=18.dp,end=10.dp).heightIn(min=53.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Text(title,Modifier.weight(1f),fontFamily=AlbumSerif,fontWeight=FontWeight.Black,fontSize=23.sp)
+        TextButton(click) {
+            Text(action,fontFamily=AlbumSerif,fontSize=15.sp,color=palette.onBackground)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp))
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlaceLine(place:String,count:Int,go:()->Unit) {
-    HorizontalDivider(Modifier.padding(horizontal=18.dp),color=palette.outlineVariant)
-    Row(Modifier.clickable(onClick=go).heightIn(min=56.dp).padding(horizontal=18.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        Icon(Icons.Outlined.LocationOn,null,tint=palette.primary,modifier=Modifier.size(20.dp))
-        Text(place.ifBlank{"未设置位置"},Modifier.weight(1f).padding(horizontal=8.dp),
-            fontFamily=AlbumSerif,maxLines=2,overflow=TextOverflow.Ellipsis)
-        Text("$count 件",color=quiet)
-        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,tint=quiet)
+internal fun AlbumSheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(onDismissRequest=close,containerColor=palette.background,
+        sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true),
+        shape=RoundedCornerShape(topStart=16.dp,topEnd=16.dp)) {
+        // The status bar overlays the dark album. Only the navigation bar sits on the sheet.
+        val view = LocalView.current
+        val lightSheet = palette.background.luminance() > .5f
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                val bars = WindowCompat.getInsetsController(window, view)
+                bars.isAppearanceLightStatusBars = false
+                bars.isAppearanceLightNavigationBars = lightSheet
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun TemplateSheet(demo:List<Item>,close:()->Unit,choose:(String)->Unit) {
+    val names=remember(demo) {
+        listOf("钥匙","搪瓷杯","皮钱包") + demo.map{it.name}
+    }
+    AlbumSheet(close) {
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max=windowDp.height*.82f),
+            contentPadding=PaddingValues(horizontal=15.dp,vertical=6.dp)) {
+            item {
+                SectionTitle("快速收录","自填名称") { close();choose("") }
+                Text("选一个名称，进入档案后可以修改。",color=quiet,fontSize=14.sp,
+                    modifier=Modifier.padding(start=5.dp,bottom=18.dp))
+            }
+            items(names.chunked(3)) { namesRow ->
+                Row(Modifier.padding(bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    for(name in namesRow) {
+                        Column(Modifier.weight(1f).shadow(2.dp).background(paper)
+                            .clickable {close();choose(name)}.padding(5.dp)) {
+                            PieceArt(Item(name=name),Modifier.fillMaxWidth().aspectRatio(1.12f))
+                            Text(name,fontFamily=AlbumSerif,fontSize=14.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+                                modifier=Modifier.padding(horizontal=3.dp,vertical=6.dp))
+                        }
+                    }
+                    repeat(3-namesRow.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun AlbumCover(item:Item,behind:Item?,today:Long,open:(Item)->Unit) {
-    val date = if (item.id<0) LocalDate.ofEpochDay(today-11)
+    val date = if (item.id<0) LocalDate.ofEpochDay(today-minOf(11L,LocalDate.ofEpochDay(today).dayOfMonth-1L))
         else Instant.ofEpochMilli(item.created).atZone(ZoneId.systemDefault()).toLocalDate()
     BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
         val w = minOf(maxWidth*.80f,maxHeight*.99f)
@@ -169,7 +209,7 @@ private fun AlbumCover(item:Item,behind:Item?,today:Long,open:(Item)->Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 PieceArt(item,Modifier.matchParentSize(),hero=true)
                 Text("’"+date.format(stampFormat),Modifier.align(Alignment.BottomEnd).padding(9.dp),
-                    color=Color(0xffff9936),fontFamily=AlbumMono,fontSize=14.sp,fontWeight=FontWeight.Bold,
+                    color=Color(0xffffa44e),fontFamily=AlbumMono,fontSize=14.sp,fontWeight=FontWeight.Bold,
                     style=LocalTextStyle.current.copy(shadow=Shadow(Color.Black,Offset(1f,1f),4f)))
             }
             Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically) {

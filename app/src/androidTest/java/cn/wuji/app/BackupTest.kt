@@ -32,8 +32,8 @@ class BackupTest {
     }
 
     @Test fun bothCardStylesRenderAllIllustrationsWithoutPrivateDetails() {
-        val all = samples(20500) + Item(name = "其他物件")
-        assertEquals(10, all.map { it.objectKind() }.distinct().count())
+        val all = samples(20500) + listOf("钥匙","搪瓷杯","皮钱包","其他物件").map { Item(name=it) }
+        assertEquals(14, all.map { it.objectKind() }.distinct().count())
         for (piece in all) {
             val day = renderCard(piece, 20500)
             val night = renderCard(piece, 20500, true)

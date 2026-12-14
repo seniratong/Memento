@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.drawWithCache
@@ -68,7 +69,23 @@ fun FilmStrip(pieces:List<Item>,open:(Item)->Unit,modifier:Modifier=Modifier) {
         val slots=pieces.size.coerceIn(1,if(maxWidth>540.dp) 5 else 3)
         val cell=(maxWidth-5.dp)/slots
         val h=((maxWidth-5.dp)/3).coerceIn(82.dp,142.dp)
-        LazyRow(contentPadding=PaddingValues(start=5.dp)) {
+        if (pieces.size==1) {
+            val item=pieces.single()
+            Column(Modifier.fillMaxWidth().clickable {open(item)}.padding(horizontal=5.dp)) {
+                Edge(item.frameNumber(),true)
+                Row(Modifier.height(h),verticalAlignment=Alignment.CenterVertically) {
+                    PieceArt(item,Modifier.fillMaxHeight().fillMaxWidth(.45f))
+                    Column(Modifier.weight(1f).padding(horizontal=16.dp)) {
+                        Text("NO. "+item.frameNumber(),color=Amber,fontSize=11.sp,fontFamily=AlbumMono)
+                        Text(item.name,color=Print,fontSize=20.sp,fontFamily=AlbumSerif,
+                            maxLines=1,overflow=TextOverflow.Ellipsis)
+                        Text(item.place.ifBlank {item.category},color=Print.copy(.8f),fontSize=13.sp,
+                            maxLines=1,overflow=TextOverflow.Ellipsis)
+                    }
+                }
+                Edge(item.frameNumber(),false)
+            }
+        } else LazyRow(contentPadding=PaddingValues(start=5.dp)) {
             items(pieces,key={it.id}) { item ->
                 Column(Modifier.width(cell).clickable(onClickLabel="查看${item.name}") {open(item)}
                     .padding(end=5.dp)) {

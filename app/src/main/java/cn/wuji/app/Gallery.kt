@@ -58,6 +58,10 @@ fun Item.objectKind():String {
     return when {
         has("鞋柜","鞋架","书柜","书桌","衣柜") -> "box"
         has("挎包","背包","书包","提包","手袋","帆布包","电脑包","相机包","旅行包","bag") -> "bag"
+        has("钱包","wallet") -> "wallet"
+        has("钥匙","keychain","keys") -> "keys"
+        has("搪瓷杯","水杯","茶杯","马克杯","咖啡杯","mug") -> "mug"
+        has("随身听","磁带","cassette","walkman") -> "cassette"
         has("手机","iphone","pixel","smartphone") -> "phone"
         has("笔记本电脑","笔电","电脑","macbook","laptop") -> "laptop"
         has("手表","腕表","watch") -> "watch"
@@ -71,6 +75,10 @@ fun Item.objectKind():String {
 }
 
 fun Item.tint() = accent?.let { Color(it).copy(alpha=1f) } ?: when(objectKind()){
+    "keys" -> Color(0xffb78646)
+    "wallet" -> Color(0xff946146)
+    "mug" -> Color(0xff78838b)
+    "cassette" -> Color(0xff947048)
     "laptop" -> Color(0xff86a5bc)
     "phone" -> Color(0xff8e9db0)
     "shoes" -> Color(0xffbf935d)
@@ -122,28 +130,48 @@ fun samplePhoto(context:Context, item:Item): Bitmap? {
     return Bitmap.createBitmap(image, index % 3 * side + 2, index / 3 * side + 2, side - 4, side - 4)
 }
 
+// Only sample images are shared across screens. User photos stay scoped to their composition.
+private val previewFrames by lazy { android.util.LruCache<Long, ImageBitmap>(9) }
+
 @Composable
 fun PieceArt(item:Item, modifier:Modifier, hero:Boolean=false, fullPhoto:Boolean=false) {
     val context = LocalContext.current
     val path = item.photo
     val sample = if (fullPhoto || hero) 1 else 3
+    val demo = path == null && item.id < 0L
     val image by key(item.id, path, sample) {
-        produceState<ImageBitmap?>(null) {
-            if (path != null || item.id < 0) value = withContext(Dispatchers.IO) {
-                (if (path != null) BitmapFactory.decodeFile(path,BitmapFactory.Options().apply { inSampleSize=sample })
-                else samplePhoto(context,item))?.asImageBitmap()
+        produceState<ImageBitmap?>(if (demo) previewFrames.get(item.id) else null) {
+            if (value == null && (path != null || demo)) value = withContext(Dispatchers.IO) {
+                if (path != null) BitmapFactory.decodeFile(path,BitmapFactory.Options().apply {
+                    inSampleSize=sample
+                })?.asImageBitmap()
+                else samplePhoto(context,item)?.asImageBitmap()?.also { previewFrames.put(item.id,it) }
             }
         }
     }
-    val base = if (darkMode) Espresso else Color(0xfff4e3cb)
     val tint = item.tint()
-    val bg = Brush.linearGradient(listOf(lerp(base,tint,.18f),lerp(base,tint,.58f)))
-    Box(modifier.background(bg)) {
+    val shaded = if (darkMode) lerp(Espresso,tint,.48f) else lerp(Color(0xffc69663),tint,.73f)
+    val light = if (darkMode) lerp(Color(0xffecbc80),tint,.58f) else lerp(Print,tint,.25f)
+    Box(modifier.background(shaded)) {
         val bmp = image
         if (bmp != null) Image(bmp,item.name, Modifier.fillMaxSize(),
             contentScale=if(fullPhoto) ContentScale.Fit else ContentScale.Crop)
-        else Canvas(Modifier.fillMaxSize().padding(if(hero) 17.dp else 7.dp)) {
-            drawObject(drawContext.canvas.nativeCanvas,item.objectKind(),size.width,size.height)
+        else if (!demo || item.id == -9L) Canvas(Modifier.fillMaxSize().fiber(.5f)) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0 || h <= 0) return@Canvas
+            drawRect(Brush.radialGradient(listOf(light,shaded),Offset(w*.3f,h*.28f),size.maxDimension*.92f))
+            // Broad shafts of window light across the still life, kept behind the drawing.
+            val shade = Espresso.copy(alpha=.105f)
+            val gold = Print.copy(alpha=.29f)
+            drawRect(Brush.linearGradient(
+                .0f to shade, .14f to shade, .19f to gold, .30f to gold, .33f to shade,
+                .37f to shade, .405f to gold, .58f to gold, .62f to shade, 1f to Espresso.copy(.22f),
+                start=Offset.Zero,end=Offset(w*.91f,h*.54f)))
+            val inset = size.minDimension * if(hero) .075f else .08f
+            translate(inset,inset) {
+                drawObject(drawContext.canvas.nativeCanvas,item.objectKind(),w-2*inset,h-2*inset)
+            }
         }
     }
 }

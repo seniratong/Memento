@@ -3,7 +3,6 @@ package cn.wuji.app
 import android.app.DatePickerDialog
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.widget.Toast
@@ -12,13 +11,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -26,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -34,17 +34,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -71,10 +67,10 @@ import java.util.UUID
 class ItemPhotoProvider : FileProvider()
 
 private val hints = mapOf(
-    "数码" to "随身听 耳机 电脑 平板 键盘 手机 鼠标 相机 镜头 充电 屏幕 显示器 音箱 手柄 投影仪 硬盘 路由器 麦克风 读卡器 主机 数据线 音响 ipad iphone macbook airpods camera headphone headphones laptop keyboard mouse",
-    "家居" to "椅 桌 灯 床 枕 杯 锅 沙发 柜 衣柜 衣架 鞋柜 鞋架 书柜 书桌 冰箱 吸尘器 风扇 台灯 衣帽架 洗衣机 烤箱 水壶 lamp chair mug",
+    "数码" to "随身听 耳机 电脑 平板 键盘 手机 鼠标 相机 镜头 充电 屏幕 显示器 音箱 手柄 投影仪 硬盘 路由器 麦克风 读卡器 主机 数据线 音响 ipad iphone macbook airpods camera headphone headphones laptop keyboard mouse cassette walkman 磁带",
+    "家居" to "钥匙 搪瓷杯 椅 桌 灯 床 枕 杯 锅 沙发 柜 衣柜 衣架 鞋柜 鞋架 书柜 书桌 冰箱 吸尘器 风扇 台灯 衣帽架 洗衣机 烤箱 水壶 lamp chair mug keys keychain",
     "穿搭" to "外套 鞋 衬衫 衣 裤 裙 帽 手表 腕表 手链 项链 耳环 戒指 围巾 眼镜 卫衣 皮带 运动鞋 watch sneakers",
-    "出行" to "单车 自行车 头盔 行李箱 双肩包 背包 挎包 电脑包 相机包 书包 旅行包 雨伞 帐篷 backpack bike suitcase",
+    "出行" to "钱包 皮钱包 单车 自行车 头盔 行李箱 双肩包 背包 挎包 电脑包 相机包 书包 旅行包 雨伞 帐篷 backpack bike suitcase wallet",
     "文娱" to "小说 手记 教材 绘本 书籍 吉他 钢琴 积木 玩具 球拍 滑板 篮球 足球 瑜伽垫 唱片 乐高 手办 guitar book"
 ).flatMap { (category, words) -> words.split(' ').map { it to category } }
 
@@ -128,10 +124,16 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
     var note by rememberSaveable { mutableStateOf(initial.note) }
     var categoryOverride by rememberSaveable { mutableStateOf(if (new) null else initial.category) }
     val frequentPlaces = remember(items) { commonPlaces(items) }
+    val byName = remember(items, initial.id) {
+        items.asSequence().filter { !it.archived && it.id != initial.id }
+            .groupBy { it.name.trim().lowercase() }
+    }
+    val matches = if (new || !name.trim().equals(initial.name.trim(), ignoreCase = true))
+        byName[name.trim().lowercase()].orEmpty() else emptyList()
     val suggestion = remember(name) { suggestedCategory(name) }
     val category = categoryOverride ?: suggestion ?: "未分类"
     var chooseCategory by rememberSaveable { mutableStateOf(false) }
-    var more by rememberSaveable { mutableStateOf(note.isNotEmpty()) }
+    var more by rememberSaveable { mutableStateOf(!new || amount.isNotBlank() || bought != null || note.isNotBlank()) }
     var photo by rememberSaveable { mutableStateOf(initial.photo) }
     var accent by rememberSaveable { mutableStateOf(initial.accent) }
     var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
@@ -253,9 +255,10 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
             Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 4.dp, end = 16.dp).heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { exit() }) { Icon(Icons.Outlined.Close, "取消") }
+            IconButton(onClick = { exit() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
             Text(if (new) "添加物品" else "编辑物品", Modifier.weight(1f),
-                fontFamily = AlbumSerif, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                fontFamily = AlbumSerif, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (new) {
                 TextButton(onClick = { save(again = true) }, enabled = ready) {
                     Text("保存并继续", fontFamily = AlbumSerif, fontSize = 14.sp)
@@ -271,13 +274,13 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
             Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp).padding(bottom = 36.dp)
         ) {
-            HorizontalDivider(thickness = .7.dp, color = colors.outline)
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)
+                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 PhotoTile(
-                    path = photo, busy = busy,
+                    preview = initial.copy(name = name.ifBlank { "胶片相机" }, category = category,
+                        photo = photo, accent = accent), busy = busy,
                     pick = {
                         focus.clearFocus()
                         try {
@@ -297,21 +300,22 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                     Text("物品名称", color = colors.primary, fontSize = 14.sp, lineHeight = 20.sp,
                         fontFamily = AlbumSerif, fontWeight = FontWeight.Bold)
                     EntryInput(
-                        name, { if (accepts(it, 120)) name = it }, "物品名称", "例如，胶片相机",
+                        name, { if (accepts(it, 120)) name = it }, "物品名称", "比如胶片相机",
                         modifier = Modifier.fillMaxWidth().focusRequester(nameFocus),
                         prominent = true, done = { if (ready) save() else focus.clearFocus() }
                     )
                     EditorSeparator()
-                    Text(if (new) "只填名称即可保存" else "NO. ${initial.frameNumber()}",
+                    Text(if (new) "只填名称即可保存" else "# ${initial.frameNumber()}",
                         Modifier.padding(top = 6.dp), color = colors.onSurfaceVariant, fontSize = 12.sp,
                         fontFamily = if (new) AlbumSerif else AlbumMono, lineHeight = 18.sp)
                 }
             }
+            if (matches.isNotEmpty()) SameNameHint(matches, place)
             HorizontalDivider(thickness = .7.dp, color = colors.outline)
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EditorLabel("存放位置")
-                    EntryInput(place, { if (accepts(it, 120)) place = it }, "存放位置", "例如，书桌抽屉",
+                    EntryInput(place, { if (accepts(it, 120)) place = it }, "存放位置", "比如书桌抽屉",
                         modifier = Modifier.weight(1f), done = { if (ready) save() else focus.clearFocus() })
                     if (place.isNotEmpty()) {
                         IconButton(onClick = { place = "" }) {
@@ -341,10 +345,10 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                     focus.clearFocus()
                     chooseCategory = !chooseCategory
                 }, verticalAlignment = Alignment.CenterVertically) {
-                    EditorLabel("物品分类")
+                    EditorLabel("分类")
                     Text(category, fontSize = 15.sp, color = colors.primary, fontWeight = FontWeight.Medium)
                     if (categoryOverride == null) {
-                        Text(if (suggestion == null) "自动识别" else "根据名称推荐",
+                        Text("自动",
                             Modifier.padding(start = 10.dp), fontSize = 12.sp, color = colors.onSurfaceVariant)
                     }
                     Spacer(Modifier.weight(1f))
@@ -375,54 +379,68 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                     }
                 }
                 EditorSeparator()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    EditorLabel("购入价格")
-                    Text("¥", color = colors.onSurfaceVariant, fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
-                    EntryInput(price, { if (accepts(it, 32)) price = cleanPrice(it) }, "购入价格", "选填",
-                        modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal,
-                        done = { if (ready) save() else focus.clearFocus() })
-                }
-                if (priceError) Text("请输入有效金额，最多 10 位整数和 2 位小数",
-                    Modifier.padding(bottom = 10.dp), fontSize = 12.sp, color = colors.error)
-                EditorSeparator()
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                    EditorLabel("购入日期")
-                    val selectedDate = bought?.let(LocalDate::ofEpochDay)
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable {
-                        focus.clearFocus()
-                        showDate = true
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(selectedDate?.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")) ?: "选择日期",
-                            fontSize = 15.sp, fontFamily = if (selectedDate == null) AlbumSerif else AlbumMono,
-                            color = if (selectedDate == null) colors.onSurfaceVariant else colors.onSurface)
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-                    }
-                    if (selectedDate == null) {
-                        TextButton(onClick = { focus.clearFocus(); bought = LocalDate.now().toEpochDay() }) { Text("今天") }
-                    } else {
-                        IconButton(onClick = { bought = null }) {
-                            Icon(Icons.Outlined.Clear, "清除日期", Modifier.size(18.dp), tint = colors.onSurfaceVariant)
-                        }
-                    }
-                }
-                EditorSeparator()
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable {
+                val selectedDate = bought?.let(LocalDate::ofEpochDay)?.format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+                val summary = listOfNotNull(
+                    cents?.let { "¥${money(it)}" }, selectedDate, note.trim().ifEmpty { null }
+                ).joinToString(" · ")
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clickable(role = Role.Button) {
                     focus.clearFocus()
                     more = !more
                 }, verticalAlignment = Alignment.CenterVertically) {
-                    EditorLabel("备注")
-                    Text(if (more) "" else note.ifBlank { "添加备注" }, Modifier.weight(1f),
-                        fontSize = 15.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    EditorLabel("选填")
+                    Text(when {
+                        !more && priceError -> "金额格式有误，请修改"
+                        !more && summary.isNotEmpty() -> summary
+                        else -> "价格、日期、备注"
+                    }, Modifier.weight(1f), fontSize = 14.sp,
+                        color = if (!more && priceError) colors.error else colors.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Icon(if (more) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        if (more) "收起备注" else "展开备注", tint = colors.onSurfaceVariant)
+                        if (more) "收起选填项" else "展开选填项", tint = colors.onSurfaceVariant)
                 }
                 AnimatedVisibility(more) {
-                    TextField(value = note, onValueChange = { if (accepts(it, 4000)) note = it },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).semantics { contentDescription = "备注" },
-                        minLines = 3, maxLines = 6, placeholder = { Text("品牌、型号，或它背后的故事") },
-                        shape = RectangleShape, colors = TextFieldDefaults.colors(
-                            focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
-                            unfocusedIndicatorColor = Color.Transparent))
+                    Column {
+                        EditorSeparator()
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            EditorLabel("购入价格")
+                            Text("¥", color = colors.onSurfaceVariant, fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
+                            EntryInput(price, { if (accepts(it, 32)) price = cleanPrice(it) }, "购入价格", "输入金额",
+                                modifier = Modifier.weight(1f), keyboardType = KeyboardType.Decimal,
+                                done = { if (ready) save() else focus.clearFocus() })
+                        }
+                        if (priceError) Text("请输入有效金额，最多 10 位整数和 2 位小数",
+                            Modifier.padding(bottom = 10.dp), fontSize = 12.sp, color = colors.error)
+                        EditorSeparator()
+                        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                            EditorLabel("购入日期")
+                            Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable {
+                                focus.clearFocus()
+                                showDate = true
+                            }, verticalAlignment = Alignment.CenterVertically) {
+                                Text(selectedDate ?: "选择日期",
+                                    fontSize = 15.sp, fontFamily = if (selectedDate == null) AlbumSerif else AlbumMono,
+                                    color = if (selectedDate == null) colors.onSurfaceVariant else colors.onSurface)
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                            }
+                            if (selectedDate == null) {
+                                TextButton(onClick = { focus.clearFocus(); bought = LocalDate.now().toEpochDay() }) { Text("今天") }
+                            } else {
+                                IconButton(onClick = { bought = null }) {
+                                    Icon(Icons.Outlined.Clear, "清除日期", Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        EditorSeparator()
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp)) {
+                            Box(Modifier.padding(top = 14.dp)) { EditorLabel("备注") }
+                            TextField(value = note, onValueChange = { if (accepts(it, 4000)) note = it },
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "备注" },
+                                minLines = 2, maxLines = 6, placeholder = { Text("品牌、型号或故事") },
+                                shape = RectangleShape, colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
+                                    unfocusedIndicatorColor = Color.Transparent))
+                        }
+                    }
                 }
                 HorizontalDivider(thickness = .7.dp, color = colors.outline)
             }
@@ -477,47 +495,69 @@ private fun EntryInput(
 }
 
 @Composable
-private fun PhotoTile(path: String?, busy: Boolean, pick: () -> Unit, capture: () -> Unit, remove: () -> Unit) {
+private fun SameNameHint(matches: List<Item>, place: String) {
+    val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
+    var show by rememberSaveable { mutableStateOf(false) }
+    val sameSpot = remember(matches, place) {
+        val key = place.trim()
+        if (key.isBlank()) null else matches.firstOrNull { it.place.trim().equals(key, ignoreCase = true) }
+    }
+    val location = (sameSpot ?: matches.first()).place.ifBlank { "未填位置" }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "核对同名物品") {
+        focus.clearFocus()
+        show = true
+    }, verticalAlignment = Alignment.CenterVertically) {
+        Text("已有 ${matches.size} 件同名物品 · $location", Modifier.weight(1f),
+            color = colors.primary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.primary)
+    }
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text("同名物品", fontFamily = AlbumSerif) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(matches, key = { it.id }) { item ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PieceArt(item, Modifier.size(56.dp))
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(item.place.ifBlank { "未填位置" }, color = colors.onSurface, fontSize = 16.sp)
+                                Text("#${item.frameNumber()} · ${item.category}", fontSize = 13.sp)
+                                if (item.note.isNotBlank()) Text(item.note, fontSize = 13.sp,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { show = false }) { Text("返回编辑") } }
+        )
+    }
+}
+
+@Composable
+private fun PhotoTile(preview: Item, busy: Boolean, pick: () -> Unit, capture: () -> Unit, remove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
-    val preview by produceState<Bitmap?>(null, path) {
-        value = null
-        if (path != null) value = withContext(Dispatchers.IO) {
-            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })
-        }
-    }
     Box {
-        Box(Modifier.size(106.dp, 114.dp).shadow(3.dp, RectangleShape).background(colors.surface)
-            .border(.5.dp, colors.outlineVariant)
+        Column(Modifier.width(108.dp).rotate(-3f).shadow(3.dp, RectangleShape).background(colors.surface)
+            .fiber(.4f).border(.5.dp, colors.outlineVariant)
             .clickable(enabled = !busy, role = Role.Button, onClickLabel = "选择照片") { menu = true }
-            .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 14.dp).background(colors.surfaceVariant),
-            contentAlignment = Alignment.Center) {
-            val bitmap = preview
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp)
-            } else if (bitmap != null) {
-                Image(bitmap.asImageBitmap(), "更换照片", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Icon(Icons.Outlined.Edit, "编辑照片", Modifier.align(Alignment.BottomEnd).padding(4.dp)
-                    .background(colors.surface, RoundedCornerShape(12.dp)).padding(5.dp).size(14.dp), tint = colors.primary)
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val ink = colors.primary
-                    Canvas(Modifier.size(24.dp)) {
-                        val stroke = 1.6.dp.toPx()
-                        val w = size.width
-                        drawRoundRect(ink, cornerRadius = CornerRadius(2.dp.toPx()), style = Stroke(stroke))
-                        drawCircle(ink, radius = w * .085f, center = Offset(w * .7f, w * .3f))
-                        drawLine(ink, Offset(0f, w * .71f), Offset(w * .32f, w * .42f), stroke)
-                        drawLine(ink, Offset(w * .32f, w * .42f), Offset(w * .9f, w * .97f), stroke)
-                    }
-                    Text("添加照片", color = ink, fontFamily = AlbumSerif, fontSize = 13.sp, lineHeight = 18.sp)
-                }
+            .padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(colors.surfaceVariant),
+                contentAlignment = Alignment.Center) {
+                if (busy) CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp)
+                else PieceArt(preview, Modifier.fillMaxSize())
             }
+            Text(if (preview.photo == null) "添加照片" else "更换照片",
+                Modifier.padding(top = 5.dp), color = colors.primary,
+                fontFamily = AlbumSerif, fontSize = 13.sp, lineHeight = 18.sp)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text("拍照") }, onClick = { menu = false; capture() })
             DropdownMenuItem(text = { Text("从相册选择") }, onClick = { menu = false; pick() })
-            if (path != null) DropdownMenuItem(text = { Text("移除照片", color = colors.error) },
+            if (preview.photo != null) DropdownMenuItem(text = { Text("移除照片", color = colors.error) },
                 onClick = { menu = false; remove() })
         }
     }

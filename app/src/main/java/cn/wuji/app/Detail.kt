@@ -53,7 +53,6 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
     var draft by rememberSaveable(item.id) { mutableStateOf("") }
     var recordDay by rememberSaveable(item.id) { mutableLongStateOf(today) }
     var deleting by remember(item.id) { mutableStateOf<Moment?>(null) }
-    var location by rememberSaveable(item.id, item.place) { mutableStateOf(item.place) }
     val moments by produceState(emptyList<Moment>(), item.id, model.revision, today) {
         value = if (demo) sampleMoments(item, today)
         else withContext(Dispatchers.IO) { model.store.moments(item.id) }
@@ -75,10 +74,12 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
             IconButton(back, Modifier.align(Alignment.CenterStart)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", Modifier.size(26.dp))
             }
-            Text(if (item.archived) "已归档" else "物品档案", Modifier.padding(horizontal = 64.dp),
+            Text(if(demo) "示例档案" else if (item.archived) "已归档" else "物品档案", Modifier.padding(horizontal = 64.dp),
                 fontFamily = AlbumSerif, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             if (demo) {
-                Text("示例", Modifier.align(Alignment.CenterEnd), fontFamily = AlbumSerif, color = quiet)
+                TextButton(edit, Modifier.align(Alignment.CenterEnd),contentPadding=PaddingValues(4.dp)) {
+                    Text("按此收录",fontFamily=AlbumSerif,fontSize=15.sp)
+                }
             } else {
                 TextButton(edit, Modifier.align(Alignment.CenterEnd), contentPadding = PaddingValues(4.dp)) {
                     Text("编辑", fontFamily = AlbumSerif, fontSize = 17.sp, color = palette.onSurface)
@@ -116,7 +117,6 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
 
                 HorizontalDivider(color = rule)
                 Row(Modifier.fillMaxWidth().clickable(enabled = !demo) {
-                    location = item.place
                     action = "move"
                 }.heightIn(min = 70.dp).padding(horizontal = 6.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -183,36 +183,12 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
             }
         }
     }
-    if(action=="move") {
-        val places = remember(model.items) { commonPlaces(model.items).filter {it!=item.place} }
-        AlertDialog(
-            onDismissRequest={action=""},
-            title={Text(if(item.place.isBlank()) "设置存放位置" else "移动物品")},
-            text={
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if(item.place.isNotBlank()) Text("原位置 · ${item.place}",Modifier.padding(bottom=10.dp),color=quiet)
-                    OutlinedTextField(location,{if(it.length<=120)location=it},singleLine=true,
-                        label={Text("新位置")},placeholder={Text("例如，书桌左侧抽屉")},trailingIcon={
-                            if(location.isNotEmpty()) IconButton({location=""}){Icon(Icons.Outlined.Close,"清空位置")}
-                        })
-                    if (places.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        places.forEach { option ->
-                            FilterChip(location==option,{location=option},label={
-                                Text(option,Modifier.widthIn(max=165.dp),maxLines=1,overflow=TextOverflow.Ellipsis)
-                            })
-                        }
-                    }
-                    Text("位置变更会自动记入足迹",Modifier.padding(top=12.dp),fontSize=13.sp,color=quiet)
-                }
-            },
-            confirmButton={TextButton({
-                val destination=location.trim()
-                model.update({action="";model.notifyUser("位置已更新")}){relocate(item,destination,today)}
-            },enabled=location.trim()!=item.place && !model.busy) {
-                Text(if(location.isBlank()) "移除位置" else "保存位置")
-            }},dismissButton={TextButton({action=""}){Text("取消")}}
-        )
+    if (action == "move") {
+        MoveDialog(model, listOf(item), allowRemoval = true, close = { action = "" }) { destination ->
+            model.update({ action = ""; model.notifyUser("位置已更新") }) {
+                relocate(item, destination, today)
+            }
+        }
     }
     if (action == "photo") Dialog(onDismissRequest = { action = "" }) {
         Box {

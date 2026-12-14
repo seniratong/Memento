@@ -1,11 +1,14 @@
 package cn.wuji.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,7 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun Library(
     model: Museum, today:Long, open:(Item)->Unit, add:()->Unit,
@@ -64,6 +67,20 @@ fun Library(
         list.findPieces(query, category, spot, archived, order)
     }
     val shown = remember(results, photos) { photos.applyTo(results) }
+    // Keep the selection scoped to this visit and this exact set of results.
+    var selection by remember(shown) { mutableStateOf<Set<Long>?>(null) }
+    val selectedIds = selection
+    var moving by remember(selectedIds) { mutableStateOf(false) }
+    BackHandler(enabled = selectedIds != null && !moving) { selection = null }
+    if (moving && selectedIds != null) {
+        val pieces = remember(selectedIds, shown) { shown.filter { it.id in selectedIds } }
+        MoveDialog(model, pieces, close = { moving = false }) { destination ->
+            model.update({ count ->
+                selection = null
+                model.notifyUser("已移动 $count 件藏品")
+            }) { relocateActive(selectedIds, destination, today) }
+        }
+    }
     val grid = model.grid && !search
     var first by rememberSaveable { mutableStateOf(true) }
     if (search) LaunchedEffect(Unit) {
@@ -83,13 +100,35 @@ fun Library(
         val shortWindow = windowDp.height < 470.dp && !compact
         val header = if (shortWindow) Modifier.heightIn(max = windowDp.height * .40f)
             .verticalScroll(headerScroll) else Modifier
-        Column(header) {
+        if (selectedIds != null) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ selection = null }) { Text("取消") }
+                Text("已选 ${selectedIds.size} 件", Modifier.weight(1f), fontFamily = AlbumSerif,
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val all = selectedIds.size == shown.size
+                TextButton({ selection = if (all) emptySet() else shown.mapTo(mutableSetOf()) { it.id } }) {
+                    Text(if (all) "清空" else "全选")
+                }
+                Button({ moving = true }, enabled = selectedIds.isNotEmpty() && !model.busy,
+                    contentPadding = PaddingValues(horizontal = 14.dp), shape = RoundedCornerShape(4.dp)) {
+                    Text("移动")
+                }
+            }
+            HorizontalDivider(thickness = .7.dp, color = palette.outline)
+        } else Column(header) {
             if (!compact) Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (search) IconButton(exit) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
                 Text(if (search) "搜索" else if (archived) "已归档" else "藏品",
                     fontFamily = AlbumSerif, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
-                Text("${shown.size} 件", Modifier.weight(1f).padding(start = 12.dp, top = 8.dp),
+                Text(if (search && windowDp.width < 360.dp) "" else "${shown.size} 件",
+                    Modifier.weight(1f).padding(start = 8.dp, top = 8.dp),
                     fontFamily = AlbumMono, fontSize = 13.sp, color = quiet, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!archived && shown.isNotEmpty()) TextButton({
+                    manager.clearFocus()
+                    selection = emptySet()
+                }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("选择", fontFamily = AlbumSerif, fontSize = 15.sp)
+                }
                 TextButton({
                     archived = !archived
                     resetFilters()
@@ -174,9 +213,18 @@ fun Library(
                 contentPadding = PaddingValues(top = if (grid) 14.dp else 0.dp, bottom = 18.dp)
             ) {
                 items(shown, key = { it.id }) { item ->
-                    val select = { manager.clearFocus(); open(item) }
-                    if (grid) CatalogPrint(item, today, select)
-                    else CatalogLine(item, query.isNotBlank(), select)
+                    val checked = selectedIds?.contains(item.id)
+                    val tap = { manager.clearFocus(); open(item) }
+                    val target = when {
+                        selectedIds != null -> Modifier.toggleable(checked == true, role = Role.Checkbox) {
+                            selection = if (it) selectedIds + item.id else selectedIds - item.id
+                        }
+                        archived -> Modifier.clickable(onClick = tap)
+                        else -> Modifier.combinedClickable(onClick = tap, onLongClickLabel = "选择藏品",
+                            onLongClick = { manager.clearFocus(); selection = setOf(item.id) })
+                    }
+                    if (grid) CatalogPrint(item, today, target, checked)
+                    else CatalogLine(item, query.isNotBlank(), target, checked)
                 }
             }
         }
@@ -242,9 +290,20 @@ private fun Modifier.printFrame(margin: Dp) = shadow(2.dp, RectangleShape)
     .background(paper).border(.5.dp, palette.outlineVariant).padding(margin)
 
 @Composable
-private fun CatalogPrint(item: Item, today: Long, select: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = select).printFrame(7.dp)) {
-        PieceArt(item, Modifier.fillMaxWidth().aspectRatio(1f))
+private fun SelectionMark(checked: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.size(24.dp).background(if (checked) palette.primary else paper, CircleShape)
+        .border(1.dp, if (checked) paper else quiet, CircleShape), contentAlignment = Alignment.Center) {
+        if (checked) Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = palette.onPrimary)
+    }
+}
+
+@Composable
+private fun CatalogPrint(item: Item, today: Long, modifier: Modifier, checked: Boolean?) {
+    Column(modifier.fillMaxWidth().printFrame(7.dp)) {
+        Box {
+            PieceArt(item, Modifier.fillMaxWidth().aspectRatio(1f))
+            if (checked != null) SelectionMark(checked, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        }
         Text(item.name, Modifier.padding(start = 2.dp, top = 7.dp), fontFamily = AlbumSerif,
             fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(horizontal = 2.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,9 +317,9 @@ private fun CatalogPrint(item: Item, today: Long, select: () -> Unit) {
 }
 
 @Composable
-private fun CatalogLine(item: Item, showNote: Boolean, select: () -> Unit) {
+private fun CatalogLine(item: Item, showNote: Boolean, modifier: Modifier, checked: Boolean?) {
     Column {
-        Row(Modifier.fillMaxWidth().clickable(onClick = select).padding(vertical = 12.dp),
+        Row(modifier.fillMaxWidth().padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             PieceArt(item, Modifier.size(68.dp).printFrame(4.dp))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
@@ -271,8 +330,11 @@ private fun CatalogLine(item: Item, showNote: Boolean, select: () -> Unit) {
                 if (showNote && item.note.isNotBlank()) Text(item.note, color = quiet,
                     fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(item.category, color = palette.primary, fontSize = 13.sp)
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = quiet, modifier = Modifier.size(18.dp))
+            if (checked != null) SelectionMark(checked)
+            else {
+                Text(item.category, color = palette.primary, fontSize = 13.sp)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = quiet, modifier = Modifier.size(18.dp))
+            }
         }
         HorizontalDivider(thickness = .5.dp, color = palette.outlineVariant)
     }
