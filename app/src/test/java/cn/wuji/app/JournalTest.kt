@@ -12,6 +12,22 @@ class JournalTest {
     private val zone = ZoneId.of("Asia/Shanghai")
     private val leapDay = february.atEndOfMonth().toEpochDay()
 
+    @Test fun markedMonthsUseTheSameDatesAsTimelineAndSkipDemoItems() {
+        val watch = Item(id = 7, name = "腕表", bought = leapDay, archived = true,
+            created = Instant.parse("2024-02-29T16:00:00Z").toEpochMilli())
+        val months = journalMonths(listOf(watch, Item(id = -1, created = 0L)),
+            listOf(leapDay - 40, leapDay - 40, leapDay), zone)
+        assertEquals(setOf(february.minusMonths(1), february, february.plusMonths(1)), months)
+    }
+
+    @Test fun closestMonthPrefersAnEarlierTieAcrossYears() {
+        val january = YearMonth.of(2025, 1)
+        val dates = setOf(january.plusMonths(1), january.minusMonths(1), january.minusMonths(12))
+        assertEquals(january.minusMonths(1), closestMonth(january, dates))
+        assertEquals(january.plusMonths(1), closestMonth(january.plusMonths(2), dates))
+        assertEquals(null, closestMonth(january, emptySet()))
+    }
+
     @Test fun collectionUsesLocalDayAndPurchaseKeepsItsCalendarDay() {
         val item = Item(id = 18, name = "胶片", bought = leapDay,
             created = Instant.parse("2024-02-29T16:00:00Z").toEpochMilli())

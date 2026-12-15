@@ -22,9 +22,11 @@ class JournalDeviceTest {
                 store.relocate(store.items().first { it.id == camera }, "展示柜", end)
                 store.addMoment(Moment(itemId = camera, day = end + 1, text = "次年"))
                 val moments = store.monthMoments(month).sortedBy { it.day }
+                assertEquals(setOf(start - 1, start, end, end + 1), store.recordedDays().toSet())
                 assertEquals(listOf(watch, camera), moments.map { it.itemId })
                 assertEquals(listOf("更换表带", "从「书桌」移到「展示柜」"), moments.map { it.text })
                 store.remove(camera)
+                assertEquals(listOf(start), store.recordedDays())
                 assertEquals(listOf(moments.first()), store.monthMoments(month))
             }
         } finally {

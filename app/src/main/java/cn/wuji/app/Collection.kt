@@ -15,17 +15,25 @@ internal enum class PhotoFilter(val label: String) {
 }
 
 private val separators = Regex("""[\s　]+""")
+private val printedNumber = Regex("""(?i)(?<!\S)(?:no\.|[#＃])\s*([0-9０-９]+)(?=\s|$)""")
 
 /** A null place selects everything, an empty place selects unassigned items. */
 fun List<Item>.findPieces(
     query: String = "", category: String = "全部", place: String? = null,
     archive: Boolean = false, sort: PieceOrder = PieceOrder.Recent
 ): List<Item> {
-    val terms = query.trim().split(separators).filter { it.isNotEmpty() }
+    val input = query.trim().replace('　', ' ')
+    val terms = printedNumber.replace(input) {
+        "#" + java.text.Normalizer.normalize(it.groupValues[1], java.text.Normalizer.Form.NFKC)
+    }
+        .split(separators).filter { it.isNotEmpty() }
+    val frameIds = terms.associateWith { it.removePrefix("#").toLongOrNull() }
     val results = filter { piece ->
         piece.archived == archive && (category == "全部" || piece.category == category) &&
             (place == null || piece.place == place) && terms.all { term ->
-                piece.name.contains(term, true) || piece.place.contains(term, true) ||
+                val id = frameIds[term]
+                if (id != null && term.startsWith('#')) id == piece.id
+                else id == piece.id || piece.name.contains(term, true) || piece.place.contains(term, true) ||
                     piece.note.contains(term, true) || piece.category.contains(term, true)
             }
     }

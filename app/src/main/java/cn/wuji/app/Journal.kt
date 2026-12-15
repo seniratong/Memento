@@ -44,6 +44,18 @@ fun Journal(model: Museum, today: Long, open: (Item) -> Unit) {
     val pieces = model.items
     val preview = pieces.isEmpty()
     var retry by remember { mutableIntStateOf(0) }
+    // Load the month index independently. Failure here must not hide readable entries.
+    val recorded by key(model.revision, today, retry) {
+        produceState<Set<YearMonth>>(emptySet()) {
+            value = if (preview) setOf(current) else withContext(Dispatchers.IO) {
+                try {
+                    journalMonths(pieces, model.store.recordedDays())
+                } catch (_: SQLiteException) {
+                    emptySet()
+                }
+            }
+        }
+    }
     var failed by remember(month, model.revision, today, retry) { mutableStateOf(false) }
     val entries by key(month, model.revision, today, retry) {
         produceState<List<JournalEntry>?>(null) {
@@ -85,9 +97,16 @@ fun Journal(model: Museum, today: Long, open: (Item) -> Unit) {
                 }
             }
             events.isEmpty() -> item {
+                val nearest = remember(month, recorded) { closestMonth(month, recorded) }
                 Column(Modifier.fillMaxWidth().padding(top = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("这个月还没有足迹", color = quiet, fontFamily = AlbumSerif, fontSize = 19.sp)
-                    if (month != current) TextButton({ selected = current.toString() }) { Text("回到本月") }
+                    if (nearest != null && nearest != month) {
+                        TextButton({ selected = nearest.toString() }) {
+                            Text(if (nearest == current) "回到本月" else "查看 ${nearest.year} 年 ${nearest.monthValue} 月")
+                        }
+                    }
+                    if (month != current && nearest != current)
+                        TextButton({ selected = current.toString() }) { Text("回到本月") }
                 }
             }
             else -> {
@@ -101,7 +120,7 @@ fun Journal(model: Museum, today: Long, open: (Item) -> Unit) {
         }
     }
     if (picking) {
-        MonthPicker(month, current, { picking = false }) {
+        MonthPicker(month, current, recorded, { picking = false }) {
             selected = it.toString()
             picking = false
         }
@@ -174,7 +193,8 @@ private fun JournalRow(event: JournalEntry, showDay: Boolean, open: (Item) -> Un
 }
 
 @Composable
-private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Unit, choose: (YearMonth) -> Unit) {
+private fun MonthPicker(month: YearMonth, current: YearMonth, recorded: Set<YearMonth>,
+                        dismiss: () -> Unit, choose: (YearMonth) -> Unit) {
     var year by rememberSaveable { mutableIntStateOf(month.year) }
     AlertDialog(onDismissRequest = dismiss, containerColor = paper, shape = RoundedCornerShape(12.dp),
         title = {
@@ -193,15 +213,21 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Uni
                         repeat(3) { col ->
                             val date = YearMonth.of(year, row * 3 + col + 1)
                             val active = date == month
+                            val marked = date in recorded
                             val ink = if (active) palette.onPrimary else palette.onSurface
                             val face = if (active) palette.primary else palette.surfaceContainer
                             Box(Modifier.weight(1f).heightIn(min = 50.dp)
-                                .semantics { selected = active }
+                                .semantics {
+                                    selected = active
+                                    if (marked) contentDescription = "${date.monthValue} 月，有足迹"
+                                }
                                 .clickable(role = Role.Button) { choose(date) }
                                 .padding(3.dp).clip(RoundedCornerShape(4.dp))
                                 .background(face).drawBehind {
                                     drawCircle(cutout, 3.dp.toPx(), Offset(0f, center.y))
                                     drawCircle(cutout, 3.dp.toPx(), Offset(size.width, center.y))
+                                    if (marked) drawCircle(ink, 2.dp.toPx(),
+                                        Offset(center.x, size.height - 6.dp.toPx()))
                                 }.padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center) {
                                 Text("${date.monthValue} 月", fontSize = 16.sp, lineHeight = 24.sp,
@@ -209,6 +235,10 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, dismiss: () -> Uni
                             }
                         }
                     }
+                }
+                if (recorded.any { it.year == year }) {
+                    Text("●  有足迹的月份", color = quiet, fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 6.dp))
                 }
             }
         },

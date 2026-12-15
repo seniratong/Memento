@@ -1,8 +1,26 @@
 package cn.wuji.app
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+internal fun journalMonths(
+    items: List<Item>, days: List<Long>, zone: ZoneId = ZoneId.systemDefault()
+) = buildSet {
+    for (day in days) add(YearMonth.from(LocalDate.ofEpochDay(day)))
+    for (item in items) {
+        if (item.id <= 0) continue
+        val created = YearMonth.from(Instant.ofEpochMilli(item.created).atZone(zone))
+        if (created.year in 1..9999) add(created)
+        item.bought?.let { add(YearMonth.from(LocalDate.ofEpochDay(it))) }
+    }
+}
+
+internal fun closestMonth(month: YearMonth, recorded: Set<YearMonth>): YearMonth? =
+    recorded.minWithOrNull(compareBy<YearMonth> { abs(ChronoUnit.MONTHS.between(month, it)) }.thenBy { it })
 
 internal data class JournalEntry(
     val day: Long,

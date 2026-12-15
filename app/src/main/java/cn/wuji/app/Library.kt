@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -92,8 +93,6 @@ fun Library(
     val keyboard = WindowInsets.isImeVisible
     val compact = keyboard && windowDp.height < 550.dp
     val filtered = query.isNotBlank() || category != "全部" || spot != null || photos != PhotoFilter.All
-    val categoryScroll = rememberScrollState()
-    LaunchedEffect(category) { if (category == "全部") categoryScroll.scrollTo(0) }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // In a short landscape window keep enough room to browse the results.
         val headerScroll = rememberScrollState()
@@ -118,7 +117,7 @@ fun Library(
         } else Column(header) {
             if (!compact) Row(Modifier.fillMaxWidth().heightIn(min = 68.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (search) IconButton(exit) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-                Text(if (search) "搜索" else if (archived) "已归档" else "藏品",
+                Text(if (archived) "已归档" else if (search) "搜索" else "藏品",
                     fontFamily = AlbumSerif, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
                 Text(if (search && windowDp.width < 360.dp) "" else "${shown.size} 件",
                     Modifier.weight(1f).padding(start = 8.dp, top = 8.dp),
@@ -139,7 +138,7 @@ fun Library(
             }
             HorizontalDivider(thickness = .7.dp, color = palette.outline)
             TextField(query, { query = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text("搜索名称、位置或备注", fontSize = 15.sp) },
+                placeholder = { Text("搜名称、位置、备注或编号", fontSize = 15.sp) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) }, singleLine = true, shape = RectangleShape,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { manager.clearFocus() }),
@@ -147,19 +146,7 @@ fun Library(
                     unfocusedIndicatorColor = palette.outlineVariant),
                 trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Outlined.Close, "清空") } })
             if (!keyboard || (!compact && category != "全部")) {
-                Row(Modifier.horizontalScroll(categoryScroll)) {
-                    for (label in listOf("全部") + categories) {
-                        val active = category == label
-                        Column(Modifier.selectable(active, role = Role.Tab) { category = label; manager.clearFocus() }
-                            .widthIn(min = 50.dp).heightIn(min = 48.dp).padding(horizontal = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Text(label, fontFamily = AlbumSerif, fontSize = 15.sp, lineHeight = 26.sp,
-                                color = if (active) palette.primary else palette.onSurface,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-                            Spacer(Modifier.width(24.dp).height(2.dp).background(if (active) palette.primary else Color.Transparent))
-                        }
-                    }
-                }
+                CategoryTabs(category) { category = it; manager.clearFocus() }
                 HorizontalDivider(thickness = .5.dp, color = palette.outlineVariant)
             }
             if (!compact) {
@@ -194,16 +181,27 @@ fun Library(
             }
         }
         if (shown.isEmpty()) {
+            val other = remember(list, query, category, spot, archived, photos) {
+                photos.applyTo(list.findPieces(query, category, spot, !archived)).size
+            }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!keyboard) PieceArt(Item(), Modifier.size(124.dp).printFrame(6.dp))
                 Text(when {
                     filtered -> "没有匹配的物品"
                     archived -> "暂无归档物品"
+                    other > 0 -> "藏品都已归档"
                     else -> "还没收录物品"
                 }, Modifier.padding(top = 14.dp), fontFamily = AlbumSerif, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                if (other > 0) {
+                    TextButton({ manager.clearFocus(); archived = !archived }) {
+                        Text(if (archived) "查看在用 · $other 件" else "查看归档 · $other 件",
+                            fontFamily = AlbumSerif, fontSize = 16.sp)
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp))
+                    }
+                }
                 if (filtered) TextButton({ query = ""; resetFilters() }) { Text("清除筛选") }
-                else if (!archived) TextButton(add) { Text("添加第一件物品") }
+                else if (!archived) TextButton(add) { Text(if (other == 0) "添加第一件物品" else "收录新物品") }
             }
         } else key(category, archived, query, order, spot, photos, grid) {
             LazyVerticalGrid(
@@ -226,6 +224,39 @@ fun Library(
                     if (grid) CatalogPrint(item, today, target, checked)
                     else CatalogLine(item, query.isNotBlank(), target, checked)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryTabs(current: String, choose: (String) -> Unit) {
+    val labels = listOf("全部") + categories
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val extraWidth = 52.dp * scale + 24.dp
+        val menuWidth = minOf(extraWidth, maxWidth * .56f)
+        val minTab = maxOf(48.dp, 38.dp * scale)
+        val visible = if (maxWidth >= minTab * 7 + 56.dp * scale) labels.size
+            else ((maxWidth - extraWidth) / minTab).toInt().coerceIn(1, labels.size - 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            for (name in labels.take(visible)) {
+                val active = current == name
+                Column(Modifier.weight(if (name.length == 3) 1.24f else 1f)
+                    .selectable(active, role = Role.Tab) { choose(name) }.heightIn(min = 48.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(name, fontFamily = AlbumSerif, fontSize = 15.sp, lineHeight = 26.sp,
+                        color = if (active) palette.primary else palette.onSurface,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                    Spacer(Modifier.width(24.dp).height(2.dp)
+                        .background(if (active) palette.primary else Color.Transparent))
+                }
+            }
+            if (visible < labels.size) {
+                val rest = labels.drop(visible)
+                val active = current in rest
+                ChoiceMenu(current, rest, { it }, if (active) current else "更多", active,
+                    Modifier.width(menuWidth), choose)
             }
         }
     }

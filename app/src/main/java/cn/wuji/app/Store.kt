@@ -131,6 +131,10 @@ class Store(context: Context, dbName: String = "wuji.db") :
         }
     }
 
+    internal fun recordedDays(): List<Long> = readableDatabase.rawQuery(
+        "SELECT DISTINCT day FROM moments", null
+    ).use { rows -> buildList { while (rows.moveToNext()) add(rows.getLong(0)) } }
+
     fun monthMoments(month: YearMonth): List<Moment> = readableDatabase.rawQuery(
         "SELECT id,itemId,day,body FROM moments WHERE day BETWEEN ? AND ?",
         arrayOf(month.atDay(1).toEpochDay().toString(), month.atEndOfMonth().toEpochDay().toString())
