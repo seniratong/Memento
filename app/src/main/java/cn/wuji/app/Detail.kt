@@ -1,6 +1,5 @@
 package cn.wuji.app
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -202,24 +200,6 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
     if (action == "card") CardPreview(item, today, model) { action = "" }
     if (action == "record") {
         var calendar by rememberSaveable { mutableStateOf(false) }
-        if (calendar) {
-            val context = LocalContext.current
-            DisposableEffect(context, today) {
-                val initial = LocalDate.ofEpochDay(recordDay.coerceAtMost(today))
-                val picker = DatePickerDialog(context, { _, year, month, day ->
-                    recordDay = LocalDate.of(year, month + 1, day).toEpochDay()
-                }, initial.year, initial.monthValue - 1, initial.dayOfMonth).apply {
-                    datePicker.maxDate = LocalDate.ofEpochDay(today).atStartOfDay(ZoneId.systemDefault())
-                        .toInstant().toEpochMilli()
-                    setOnDismissListener { calendar = false }
-                    show()
-                }
-                onDispose {
-                    picker.setOnDismissListener(null)
-                    picker.dismiss()
-                }
-            }
-        }
         AlertDialog(
             onDismissRequest = { action = "" },
             title = { Text("记一笔", fontFamily = AlbumSerif, fontWeight = FontWeight.Bold) },
@@ -244,6 +224,12 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
             },
             dismissButton = { TextButton({ action = "" }) { Text("取消") } }
         )
+        if (calendar) {
+            AlbumDatePicker(recordDay, today, dismiss = { calendar = false }) {
+                recordDay = it
+                calendar = false
+            }
+        }
     }
     if(action=="delete" || deleting!=null) AlertDialog(onDismissRequest={action="";deleting=null},
         title={Text(if(deleting!=null)"删除这条足迹？" else "永久删除物品？")},

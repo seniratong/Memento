@@ -198,12 +198,7 @@ private fun MonthPicker(month: YearMonth, current: YearMonth, recorded: Set<Year
     var year by rememberSaveable { mutableIntStateOf(month.year) }
     AlertDialog(onDismissRequest = dismiss, containerColor = paper, shape = RoundedCornerShape(12.dp),
         title = {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                JournalArrow(false, "上一年", year > 1) { year-- }
-                Text("$year 年", Modifier.weight(1f), fontFamily = AlbumSerif,
-                    textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
-                JournalArrow(true, "下一年", year < 9999) { year++ }
-            }
+            YearStepper(year, maxYear = 9999) { year = it }
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {

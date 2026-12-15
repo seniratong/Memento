@@ -1,6 +1,5 @@
 package cn.wuji.app
 
-import android.app.DatePickerDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -59,7 +58,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.Normalizer
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
@@ -212,20 +210,9 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
 
     BackHandler { exit() }
     if (showDate) {
-        DisposableEffect(ctx) {
-            val today = LocalDate.now()
-            val date = bought?.let(LocalDate::ofEpochDay) ?: today
-            val dialog = DatePickerDialog(ctx, { _, year, month, day ->
-                bought = LocalDate.of(year, month + 1, day).toEpochDay()
-            }, date.year, date.monthValue - 1, date.dayOfMonth).apply {
-                datePicker.maxDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                setOnDismissListener { showDate = false }
-                show()
-            }
-            onDispose {
-                dialog.setOnDismissListener(null)
-                dialog.dismiss()
-            }
+        AlbumDatePicker(bought, LocalDate.now().toEpochDay(), dismiss = { showDate = false }) {
+            bought = it
+            showDate = false
         }
     }
     if (discard) {
