@@ -8,7 +8,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -167,10 +166,6 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
         onSave(initial.copy(name = name.trim(), category = category, cents = cents,
             bought = bought, photo = photo, accent = accent, place = place.trim(), note = note.trim()), new && again)
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri?.scheme == "content") importUri = uri.toString()
-        else if (uri != null) Toast.makeText(ctx, "无法访问这张照片，请重新选择", Toast.LENGTH_SHORT).show()
-    }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val file = cameraFile?.let(::File)
         if (ok && file != null && file.length() > 0) {
@@ -194,6 +189,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
             Toast.makeText(ctx, "相机暂不可用，请从相册选择", Toast.LENGTH_SHORT).show()
         }
     }
+    val photoActions = rememberPhotoActions(::takePhoto) { importUri = it.toString() }
     LaunchedEffect(importUri) {
         val source = importUri ?: return@LaunchedEffect
         val output = File(ctx.filesDir, "photos/${UUID.randomUUID()}.jpg")
@@ -281,15 +277,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                 PhotoTile(
                     preview = initial.copy(name = name.ifBlank { "胶片相机" }, category = category,
                         photo = photo, accent = accent), busy = busy,
-                    pick = {
-                        focus.clearFocus()
-                        try {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        } catch (_: Exception) {
-                            Toast.makeText(ctx, "相册暂不可用", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    capture = { takePhoto() },
+                    actions = photoActions,
                     remove = {
                         clearDraftPhoto()
                         photo = null
@@ -450,7 +438,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
     LaunchedEffect(Unit) {
         if (opened) return@LaunchedEffect
         opened = true
-        if (startCamera) takePhoto() else if (new && name.isEmpty()) nameFocus.requestFocus()
+        if (startCamera) photoActions.camera() else if (new && name.isEmpty()) nameFocus.requestFocus()
     }
 }
 
@@ -537,7 +525,7 @@ private fun SameNameHint(matches: List<Item>, place: String) {
 }
 
 @Composable
-private fun PhotoTile(preview: Item, busy: Boolean, pick: () -> Unit, capture: () -> Unit, remove: () -> Unit) {
+private fun PhotoTile(preview: Item, busy: Boolean, actions: PhotoActions, remove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     Box {
@@ -554,9 +542,10 @@ private fun PhotoTile(preview: Item, busy: Boolean, pick: () -> Unit, capture: (
                 Modifier.padding(top = 5.dp), color = colors.primary,
                 fontFamily = AlbumSerif, fontSize = 13.sp, lineHeight = 18.sp)
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("拍照") }, onClick = { menu = false; capture() })
-            DropdownMenuItem(text = { Text("从相册选择") }, onClick = { menu = false; pick() })
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = colors.surface) {
+            DropdownMenuItem(text = { Text("拍照") }, onClick = { menu = false; actions.camera() })
+            DropdownMenuItem(text = { Text("本地相册") }, onClick = { menu = false; actions.gallery() })
+            DropdownMenuItem(text = { Text("系统选图") }, onClick = { menu = false; actions.system() })
             if (preview.photo != null) DropdownMenuItem(text = { Text("移除照片", color = colors.error) },
                 onClick = { menu = false; remove() })
         }
