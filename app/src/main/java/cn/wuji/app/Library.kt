@@ -52,6 +52,7 @@ fun Library(
     }
     var order by rememberSaveable { mutableStateOf(PieceOrder.Recent) }
     var photos by rememberSaveable { mutableStateOf(PhotoFilter.All) }
+    var colorFilter by rememberSaveable { mutableStateOf("全部颜色") }
     var searchPlace by rememberSaveable { mutableStateOf<String?>(null) }
     val spot = if (search) searchPlace else place
     fun filterLocation(value: String?) {
@@ -61,13 +62,16 @@ fun Library(
         filterLocation(null)
         category = "全部"
         photos = PhotoFilter.All
+        colorFilter = "全部颜色"
         manager.clearFocus()
     }
     val archivedCount = remember(list) { list.count { it.archived } }
     val results = remember(list, query, category, spot, archived, order) {
         list.findPieces(query, category, spot, archived, order)
     }
-    val shown = remember(results, photos) { photos.applyTo(results) }
+    val shown = remember(results, photos, colorFilter) {
+        photos.applyTo(results).filter { colorFilter == "全部颜色" || photoColorGroup(it) == colorFilter }
+    }
     // Keep the selection scoped to this visit and this exact set of results.
     var selection by remember(shown) { mutableStateOf<Set<Long>?>(null) }
     val selectedIds = selection
@@ -92,7 +96,7 @@ fun Library(
     }
     val keyboard = WindowInsets.isImeVisible
     val compact = keyboard && windowDp.height < 550.dp
-    val filtered = query.isNotBlank() || category != "全部" || spot != null || photos != PhotoFilter.All
+    val filtered = query.isNotBlank() || category != "全部" || spot != null || photos != PhotoFilter.All || colorFilter != "全部颜色"
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // In a short landscape window keep enough room to browse the results.
         val headerScroll = rememberScrollState()
@@ -148,6 +152,7 @@ fun Library(
             if (!keyboard || (!compact && category != "全部")) {
                 CategoryTabs(category) { category = it; manager.clearFocus() }
                 HorizontalDivider(thickness = .5.dp, color = palette.outlineVariant)
+                ColorFilterStrip(colorFilter) { colorFilter = it; manager.clearFocus() }
             }
             if (!compact) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -181,8 +186,9 @@ fun Library(
             }
         }
         if (shown.isEmpty()) {
-            val other = remember(list, query, category, spot, archived, photos) {
-                photos.applyTo(list.findPieces(query, category, spot, !archived)).size
+            val other = remember(list, query, category, spot, archived, photos, colorFilter) {
+                photos.applyTo(list.findPieces(query, category, spot, !archived))
+                    .count { colorFilter == "全部颜色" || photoColorGroup(it) == colorFilter }
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -203,7 +209,7 @@ fun Library(
                 if (filtered) TextButton({ query = ""; resetFilters() }) { Text("清除筛选") }
                 else if (!archived) TextButton(add) { Text(if (other == 0) "添加第一件物品" else "收录新物品") }
             }
-        } else key(category, archived, query, order, spot, photos, grid) {
+        } else key(category, archived, query, order, spot, photos, colorFilter, grid) {
             LazyVerticalGrid(
                 columns = if (grid) GridCells.Adaptive(132.dp) else GridCells.Fixed(1),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
