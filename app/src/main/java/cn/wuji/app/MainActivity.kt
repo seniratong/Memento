@@ -3,6 +3,13 @@ package cn.wuji.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Image
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -11,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +56,45 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             MaterialTheme(colorScheme = if (dark) Night else Day) { App(model) }
+            var showIntro by remember { mutableStateOf(savedInstanceState == null && android.animation.ValueAnimator.areAnimatorsEnabled()) }
+            LaunchedEffect(Unit) {
+                if (showIntro) {
+                    delay(900)
+                    showIntro = false
+                }
+            }
+            AnimatedVisibility(visible = showIntro, enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(260))) {
+                IntroScreen()
+            }
+        }
+    }
+}
+
+@Composable
+private fun IntroScreen() {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val progress by animateFloatAsState(if (entered) 1f else 0f,
+        tween(650, easing = FastOutSlowInEasing), label = "相纸浮现")
+    Box(Modifier.fillMaxSize().background(Espresso).pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent().changes.forEach { it.consume() }
+        }
+    },
+        contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer {
+                alpha = progress
+                translationY = (1f - progress) * 20.dp.toPx()
+                val size = .94f + progress * .06f
+                scaleX = size
+                scaleY = size
+            }) {
+            Image(painterResource(R.drawable.ic_memento), contentDescription = null,
+                modifier = Modifier.size(112.dp))
+            Spacer(Modifier.height(22.dp))
+            androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides Print) { Brand() }
         }
     }
 }
