@@ -1,4 +1,4 @@
-# 物迹 · Memento 1.3.5
+# 物迹 · Memento 1.3.6
 
 一款离线 Android 物品管理应用。记录一件物品只需名称。既能用“书桌左侧抽屉”找回东西，也可以从一张照片、一段维修记录，回看一件物品的使用经历。
 
@@ -15,6 +15,8 @@
 ```
 
 安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。这是本地调试签名版本。若换电脑后签名不同，应先在旧应用中导出备份，再处理安装冲突。
+
+课程提交使用 `.\gradlew.bat :app:assembleSubmission` 生成的 `app/build/outputs/apk/submission/app-submission.apk`。该构建启用 R8 和资源压缩，示例照片使用 WebP，标题字体保留界面所用字符，其余字符由系统字体补足。提交版使用本机调试签名，可覆盖同机签名的旧版。
 
 工程采用 Gradle 9.5.0、Android Gradle Plugin 9.3.3、Kotlin Compose 编译插件 2.2.10、Compose BOM 2025.08.00。最低 API 29，编译和目标 API 35。Windows 中文目录使用路径检查兼容选项和 JDK 平台兼容编码。
 
