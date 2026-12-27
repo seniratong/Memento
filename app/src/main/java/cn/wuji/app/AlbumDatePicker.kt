@@ -103,11 +103,12 @@ internal fun AlbumDatePicker(initialDay: Long?, today: Long, dismiss: () -> Unit
                         }
                     }
                     val offset = month.atDay(1).dayOfWeek.value - 1
-                    repeat(6) { week ->
+                    val weeks = (offset + month.lengthOfMonth() + 6) / 7
+                    repeat(weeks) { week ->
                         Row {
                             repeat(7) { weekday ->
                                 val day = week * 7 + weekday - offset + 1
-                                val cell = Modifier.weight(1f).heightIn(min = 46.dp)
+                                val cell = Modifier.weight(1f).heightIn(min = 48.dp)
                                 if (month.isValidDay(day)) {
                                     val date = month.atDay(day)
                                     DayCell(cell, date, selected, now) { preferredDay = day }

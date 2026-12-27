@@ -94,13 +94,18 @@ fun Gallery(
                                 alpha = lerp(1f,.55f,d)
                             }) { AlbumCover(item,behind,today,open) }
                         }
-                        if (slides.size>1) Row(Modifier.fillMaxWidth().padding(bottom=10.dp),
-                            horizontalArrangement=Arrangement.spacedBy(5.dp,Alignment.CenterHorizontally)) {
+                        if (slides.size>1) Row(Modifier.fillMaxWidth().padding(start=18.dp,end=18.dp,bottom=8.dp)
+                            .clearAndSetSemantics { contentDescription="相纸，第 ${pager.currentPage+1} 张，共 ${slides.size} 张" },
+                            verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                             slides.indices.forEach { i ->
                                 val selected = i==pager.currentPage
                                 val length by animateDpAsState(if(selected) 17.dp else 4.dp,label="当前相纸")
                                 Box(Modifier.width(length).height(3.dp).background(if(selected) Amber else Print.copy(.38f),CircleShape))
                             }
+                            Spacer(Modifier.weight(1f))
+                            Text("${(pager.currentPage+1).toString().padStart(2,'0')} / ${slides.size.toString().padStart(2,'0')}",
+                                fontFamily=AlbumMono,fontSize=12.sp,color=Print.copy(alpha=.85f))
                         }
                     }
                     val rule=Print.copy(.6f)
@@ -154,9 +159,9 @@ fun Gallery(
 private fun SectionTitle(title:String,action:String,click:()->Unit) {
     Row(Modifier.fillMaxWidth().padding(start=18.dp,end=10.dp).heightIn(min=53.dp),
         verticalAlignment=Alignment.CenterVertically) {
-        Text(title,Modifier.weight(1f),fontFamily=AlbumSerif,fontWeight=FontWeight.Black,fontSize=23.sp)
+        Text(title,Modifier.weight(1f).padding(end=4.dp),fontFamily=AlbumSerif,fontWeight=FontWeight.Black,fontSize=23.sp,lineHeight=29.sp)
         TextButton(click) {
-            Text(action,fontFamily=AlbumSerif,fontSize=15.sp,color=palette.onBackground)
+            Text(action,fontFamily=AlbumSerif,fontSize=15.sp,color=palette.primary)
             Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp))
         }
     }
@@ -237,7 +242,9 @@ private fun AlbumCover(item:Item,behind:Item?,today:Long,open:(Item)->Unit) {
             .padding(start=13.dp,end=13.dp,top=14.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 PieceArt(item,Modifier.matchParentSize(),hero=true)
-                Text("’"+date.format(stampFormat),Modifier.align(Alignment.BottomEnd).padding(9.dp),
+                Text("’"+date.format(stampFormat),Modifier.align(Alignment.BottomEnd).padding(7.dp)
+                    .background(Espresso.copy(alpha=.73f),RoundedCornerShape(3.dp))
+                    .padding(horizontal=5.dp,vertical=1.dp),
                     color=Color(0xffffa44e),fontFamily=AlbumMono,fontSize=14.sp,fontWeight=FontWeight.Bold,
                     style=LocalTextStyle.current.copy(shadow=Shadow(Color.Black,Offset(1f,1f),4f)))
             }

@@ -127,12 +127,16 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
                     Modifier.aspectRatio(.75f).shadow(5.dp, RoundedCornerShape(2.dp)))
             }
         }
+        @Composable fun Header() {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("收藏卡", Modifier.weight(1f), fontFamily = AlbumSerif,
+                    fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                IconButton(close, enabled = !working) { Icon(Icons.Outlined.Close, "关闭收藏卡") }
+            }
+        }
         @Composable fun Options(modifier: Modifier) {
             Column(modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("收藏卡", Modifier.weight(1f), fontFamily = AlbumSerif, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                    IconButton(close, enabled = !working) { Icon(Icons.Outlined.Close, "关闭") }
-                }
+                if (wide) Header()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("拍立得", "胶片").forEachIndexed { index, label ->
                         FilterChip(selected = film == (index == 1), enabled = !working,
@@ -140,7 +144,7 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
                             label = { Text(label, fontFamily = AlbumSerif) })
                     }
                 }
-                Text("不含价格、位置、备注和足迹", fontSize = 13.sp, color = quiet)
+                Text("不含价格、位置、备注和足迹", fontSize = 13.sp, lineHeight = 19.sp, color = quiet)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ export(true) }, enabled = image != null && !working,
@@ -159,7 +163,7 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
             }
         }
         Surface(
-            Modifier.padding(16.dp).widthIn(max = if (wide) 680.dp else 410.dp)
+            Modifier.safeDrawingPadding().padding(12.dp).widthIn(max = if (wide) 680.dp else 410.dp)
                 .fillMaxWidth().heightIn(max = 750.dp),
             color = paper, shape = RoundedCornerShape(10.dp)
         ) {
@@ -170,8 +174,12 @@ internal fun CardPreview(item: Item, today: Long, model: Museum, close: () -> Un
                     Options(Modifier.weight(1f))
                 }
             } else {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Preview(Modifier.weight(1f).fillMaxWidth())
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Header()
+                    Preview(Modifier.weight(1f).fillMaxWidth()
+                        .background(palette.surfaceContainer, RoundedCornerShape(6.dp)).padding(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Options(Modifier.fillMaxWidth().heightIn(max = windowDp.height * .5f))
                 }
             }

@@ -4,6 +4,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -231,7 +233,13 @@ fun App(model:Museum) {
         Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment=Alignment.TopCenter) {
             Box(Modifier.widthIn(max=760.dp).fillMaxSize().fiber(.25f)) {
                 when {
-                    !model.loaded -> if (!model.busy) Button({model.update{}},Modifier.align(Alignment.Center)) {Text("重新加载")}
+                    !model.loaded -> Column(Modifier.align(Alignment.Center).padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(if (model.busy) "正在打开相册…" else "暂时无法打开相册",
+                            fontFamily = AlbumSerif, fontSize = 20.sp)
+                        if (!model.busy) OutlinedButton({ model.update {} }) { Text("重新加载") }
+                    }
                     edit -> key(sequence) {
                         val initial = remember { chosen?.takeIf { it.id>0 } ?: Item(name=draftName,place=draftPlace) }
                         val saving = model.busy || model.saved != null
@@ -250,7 +258,11 @@ fun App(model:Museum) {
                     }
                     stats -> holder.SaveableStateProvider("stats") {
                         Column {
-                            TextButton({stats=false}) { Text("‹  返回我的",fontFamily=AlbumSerif,fontSize=17.sp) }
+                            TextButton({stats=false}, Modifier.padding(start = 8.dp)) {
+                                Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, Modifier.size(20.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("返回我的",fontFamily=AlbumSerif,fontSize=17.sp)
+                            }
                             Insights(list,today,open)
                         }
                     }

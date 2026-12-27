@@ -30,8 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.TextStyle
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -114,7 +112,8 @@ fun Journal(model: Museum, today: Long, open: (Item) -> Unit) {
                     FilmStrip(film, open, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 13.dp))
                 }
                 itemsIndexed(events) { index, event ->
-                    JournalRow(event, index == 0 || events[index - 1].day != event.day, open)
+                    JournalRow(event, index == 0 || events[index - 1].day != event.day,
+                        first = index == 0, last = index == events.lastIndex, open = open)
                 }
             }
         }
@@ -147,31 +146,28 @@ private fun MonthHeader(month: YearMonth, preview: Boolean, pick: () -> Unit, ch
                     textAlign = TextAlign.Center)
             }
             JournalArrow(true, "下个月", month < YearMonth.of(9999, 12)) { change(month.plusMonths(1)) }
-            if (!compact) {
-                val label = month.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).uppercase(Locale.ROOT)
-                Text("$label.", Modifier.width(66.dp), textAlign = TextAlign.End, fontFamily = AlbumSerif,
-                    fontStyle = FontStyle.Italic, color = palette.primary, fontSize = 16.sp)
-            }
         }
         HorizontalDivider(color = quiet.copy(alpha = .56f), thickness = .7.dp)
     }
 }
 
 @Composable
-private fun JournalRow(event: JournalEntry, showDay: Boolean, open: (Item) -> Unit) {
+private fun JournalRow(event: JournalEntry, showDay: Boolean, first: Boolean, last: Boolean, open: (Item) -> Unit) {
     val compact = windowDp.width < 360.dp || LocalDensity.current.fontScale > 1.2f
     val dayWidth = (if (compact) 32.dp else 39.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val color = quiet
+    val dot = if (showDay) palette.primary else quiet
     val background = palette.background
     val day = LocalDate.ofEpochDay(event.day).dayOfMonth
     Row(Modifier.fillMaxWidth().clickable(onClickLabel = "查看${event.item.name}的档案") { open(event.item) }
         .padding(horizontal = 14.dp).drawBehind {
             val x = (dayWidth + 10.dp).toPx()
-            drawLine(color, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx(),
+            drawLine(color.copy(alpha = .55f), Offset(x, if (first) center.y else 0f),
+                Offset(x, if (last) center.y else size.height), 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.5.dp.toPx(), 2.dp.toPx())))
             drawCircle(background, 7.dp.toPx(), Offset(x, center.y))
-            drawCircle(color, 3.6.dp.toPx(), Offset(x, center.y))
-        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            drawCircle(dot, (if (showDay) 3.8.dp else 2.5.dp).toPx(), Offset(x, center.y))
+        }.heightIn(min = 76.dp).padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(if (showDay) day.toString().padStart(2, '0') else "",
             Modifier.width(dayWidth).semantics { contentDescription = "${day}日" },
             fontFamily = AlbumSerif, fontStyle = FontStyle.Italic, fontSize = if (compact) 22.sp else 29.sp)
@@ -185,7 +181,7 @@ private fun JournalRow(event: JournalEntry, showDay: Boolean, open: (Item) -> Un
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Box(Modifier.weight(if (compact) .78f else 1.07f).aspectRatio(1.54f)
+        Box(Modifier.width(if (compact) 72.dp else 96.dp).aspectRatio(1.54f)
             .shadow(3.dp, RoundedCornerShape(1.dp)).background(paper).padding(4.dp)) {
             PieceArt(event.item, Modifier.fillMaxSize())
         }

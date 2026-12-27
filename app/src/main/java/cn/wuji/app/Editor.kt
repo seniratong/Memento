@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -218,7 +219,8 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
-            title = { Text("放弃这次编辑？") },
+            containerColor = paper, shape = RoundedCornerShape(6.dp),
+            title = { Text("放弃这次编辑？", fontFamily = AlbumSerif) },
             text = { Text("未保存的内容将丢失。") },
             confirmButton = {
                 TextButton(onClick = {
@@ -234,6 +236,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
         Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().imePadding(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val narrow = windowDp.width / LocalDensity.current.fontScale < 345.dp
         Row(
             Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(start = 4.dp, end = 16.dp).heightIn(min = 62.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -243,7 +246,8 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                 fontFamily = AlbumSerif, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (new) {
-                TextButton(onClick = { save(again = true) }, enabled = ready) {
+                TextButton(onClick = { save(again = true) }, enabled = ready,
+                    contentPadding = PaddingValues(horizontal = if (narrow) 4.dp else 10.dp)) {
                     Text("保存并继续", fontFamily = AlbumSerif, fontSize = 14.sp)
                 }
                 Spacer(Modifier.width(6.dp))
@@ -259,11 +263,11 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 22.dp)
             ) {
                 PhotoTile(
                     preview = initial.copy(name = name.ifBlank { "胶片相机" }, category = category,
-                        photo = photo, accent = accent), busy = busy,
+                        photo = photo, accent = accent), busy = busy, width = if (narrow) 82.dp else 108.dp,
                     actions = photoActions,
                     remove = {
                         clearDraftPhoto()
@@ -332,7 +336,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                 }
                 AnimatedVisibility(chooseCategory) {
                     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (line in (categories + "自动").chunked(4)) {
+                        for (line in (categories + "自动").chunked(if (narrow) 3 else 4)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 for (entry in line) {
                                     val value = entry.takeUnless { it == "自动" }
@@ -349,6 +353,7 @@ fun Editor(initial: Item, items: List<Item>, onBack: () -> Unit, startCamera: Bo
                                             color = if (active) colors.onPrimary else colors.onSurface)
                                     }
                                 }
+                                repeat((if (narrow) 3 else 4) - line.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -512,11 +517,11 @@ private fun SameNameHint(matches: List<Item>, place: String) {
 }
 
 @Composable
-private fun PhotoTile(preview: Item, busy: Boolean, actions: PhotoActions, remove: () -> Unit) {
+private fun PhotoTile(preview: Item, busy: Boolean, width: androidx.compose.ui.unit.Dp, actions: PhotoActions, remove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
     Box {
-        Column(Modifier.width(108.dp).rotate(-3f).shadow(3.dp, RectangleShape).background(colors.surface)
+        Column(Modifier.width(width).rotate(-3f).shadow(3.dp, RectangleShape).background(colors.surface)
             .fiber(.4f).border(.5.dp, colors.outlineVariant)
             .clickable(enabled = !busy, role = Role.Button, onClickLabel = "选择照片") { menu = true }
             .padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {

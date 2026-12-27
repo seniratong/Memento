@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,6 +68,10 @@ fun Library(
         manager.clearFocus()
     }
     val archivedCount = remember(list) { list.count { it.archived } }
+    val hasPhotoColors = remember(list, archived) {
+        list.any { it.archived == archived && it.photo != null && it.accent != null }
+    }
+    val searchTerms = remember(query) { query.trim().split(Regex("[\\s　]+")).filter { it.isNotBlank() }.distinct() }
     val results = remember(list, query, category, spot, archived, order) {
         list.findPieces(query, category, spot, archived, order)
     }
@@ -152,7 +158,9 @@ fun Library(
             if (!keyboard || (!compact && category != "全部")) {
                 CategoryTabs(category) { category = it; manager.clearFocus() }
                 HorizontalDivider(thickness = .5.dp, color = palette.outlineVariant)
-                ColorFilterStrip(colorFilter) { colorFilter = it; manager.clearFocus() }
+                if (hasPhotoColors || colorFilter != "全部颜色") {
+                    ColorFilterStrip(colorFilter) { colorFilter = it; manager.clearFocus() }
+                }
             }
             if (!compact) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -192,7 +200,8 @@ fun Library(
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                if (!keyboard) PieceArt(Item(), Modifier.size(124.dp).printFrame(6.dp))
+                if (!keyboard && !filtered) PieceArt(Item(), Modifier.size(106.dp).printFrame(6.dp))
+                if (!keyboard && filtered) Icon(Icons.Outlined.Search, null, Modifier.size(36.dp), tint = quiet)
                 Text(when {
                     filtered -> "没有匹配的物品"
                     archived -> "暂无归档物品"
@@ -206,8 +215,11 @@ fun Library(
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(18.dp))
                     }
                 }
-                if (filtered) TextButton({ query = ""; resetFilters() }) { Text("清除筛选") }
-                else if (!archived) TextButton(add) { Text(if (other == 0) "添加第一件物品" else "收录新物品") }
+                if (filtered) OutlinedButton({ query = ""; resetFilters() }, Modifier.padding(top = 10.dp),
+                    shape = RoundedCornerShape(4.dp)) { Text("清除搜索和筛选") }
+                else if (!archived && other == 0) Button(add, Modifier.padding(top = 10.dp),
+                    shape = RoundedCornerShape(4.dp)) { Text("添加第一件物品") }
+                else if (!archived) TextButton(add) { Text("收录新物品") }
             }
         } else key(category, archived, query, order, spot, photos, colorFilter, grid) {
             LazyVerticalGrid(
@@ -228,7 +240,7 @@ fun Library(
                             onLongClick = { manager.clearFocus(); selection = setOf(item.id) })
                     }
                     if (grid) CatalogPrint(item, today, target, checked)
-                    else CatalogLine(item, query.isNotBlank(), target, checked)
+                    else CatalogLine(item, searchTerms, target, checked)
                 }
             }
         }
@@ -354,18 +366,33 @@ private fun CatalogPrint(item: Item, today: Long, modifier: Modifier, checked: B
 }
 
 @Composable
-private fun CatalogLine(item: Item, showNote: Boolean, modifier: Modifier, checked: Boolean?) {
+private fun CatalogLine(item: Item, terms: List<String>, modifier: Modifier, checked: Boolean?) {
+    val matchStyle = SpanStyle(color = palette.primary, fontWeight = FontWeight.Bold)
+    fun marked(value: String) = buildAnnotatedString {
+        append(value)
+        for (term in terms) {
+            var start = value.indexOf(term, ignoreCase = true)
+            while (start >= 0) {
+                addStyle(matchStyle, start, start + term.length)
+                start = value.indexOf(term, start + term.length, ignoreCase = true)
+            }
+        }
+    }
     Column {
         Row(modifier.fillMaxWidth().padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             PieceArt(item, Modifier.size(68.dp).printFrame(4.dp))
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = AlbumSerif,
+                Text(marked(item.name), maxLines = 2, lineHeight = 24.sp, overflow = TextOverflow.Ellipsis, fontFamily = AlbumSerif,
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(item.place.ifBlank { "未设置位置" }, color = quiet, fontSize = 14.sp,
+                Text(marked(item.place.ifBlank { "未设置位置" }), color = quiet, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (showNote && item.note.isNotBlank()) Text(item.note, color = quiet,
-                    fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (terms.isNotEmpty() && item.note.isNotBlank()) {
+                    val firstMatch = terms.map { item.note.indexOf(it, ignoreCase = true) }.filter { it >= 0 }.minOrNull() ?: 0
+                    val start = (firstMatch - 5).coerceAtLeast(0)
+                    val excerpt = (if (start > 0) "…" else "") + item.note.substring(start).replace('\n', ' ')
+                    Text(marked(excerpt), color = quiet, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (checked != null) SelectionMark(checked)
             else {

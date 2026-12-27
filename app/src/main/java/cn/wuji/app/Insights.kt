@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,12 +24,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +78,7 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
         }
         ModalBottomSheet(onDismissRequest = { drill = null }, containerColor = colors.background) {
             Text("$sheet · ${group.size} 件", Modifier.padding(horizontal = 20.dp),
-                fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                fontFamily = AlbumSerif, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             LazyColumn(contentPadding = PaddingValues(20.dp)) {
                 items(group, key = { it.id }) { item ->
                     val hint = listOfNotNull(
@@ -105,7 +105,7 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
         if (active.isEmpty()) {
             item {
                 Text("还没有在用物品", Modifier.padding(top = 36.dp),
-                    fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    fontFamily = AlbumSerif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("添加物品后就能查看分类占比。填上价格和购入日期，还能比较日均成本。归档物品不计入统计。",
                     Modifier.padding(top = 10.dp), color = colors.onSurfaceVariant, lineHeight = 24.sp)
             }
@@ -114,7 +114,7 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
         item {
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("分类构成", Modifier.weight(1f), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Text("分类构成", Modifier.weight(1f), fontFamily = AlbumSerif, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Choice("件数", !priceChart) { priceChart = false }
                 Choice("金额", priceChart) { priceChart = true }
             }
@@ -122,7 +122,8 @@ fun Insights(items: List<Item>, today: Long, open: (Item) -> Unit) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(colors.surface)) {
                 val sum = if (priceChart) total else active.size.toLong()
                 if (sum == 0L) {
-                    Text("已有价格合计为零，暂时无法计算金额占比。", Modifier.padding(18.dp),
+                    Text(if (priced == 0) "还没有记录价格。为藏品补上购入价后，这里会显示各分类的金额占比。"
+                         else "已记录的购入价合计为零，暂无金额占比。", Modifier.padding(18.dp),
                         color = colors.onSurfaceVariant, fontSize = 14.sp)
                 } else {
                     val sorted = shares.sortedByDescending { it.value(priceChart) }
@@ -205,7 +206,7 @@ private fun Summary(count: Int, priced: Int, total: Long, onMissing: () -> Unit)
             }.padding(horizontal = 22.dp).padding(top = 22.dp, bottom = if (priced < count) 8.dp else 22.dp)
     ) {
         Text("在用物品购入总额", fontSize = 14.sp, color = Color(0xffffd7af))
-        Text(amount, Modifier.padding(vertical = 8.dp), color = Color.White,
+        Text(amount, Modifier.padding(vertical = 8.dp), color = Print,
             fontWeight = FontWeight.SemiBold, letterSpacing = (-0.7).sp,
             fontSize = when {
                 amount.length <= 11 -> 34.sp
@@ -249,7 +250,7 @@ private fun Distribution(shares: List<Share>, sum: Long, byPrice: Boolean) {
 @Composable
 private fun Choice(label: String, active: Boolean, click: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.semantics { selected = active }.clip(CircleShape).clickable(role = Role.Tab, onClick = click)
+    Box(Modifier.clip(CircleShape).selectable(selected = active, role = Role.Tab, onClick = click)
         .heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
         Text(label, Modifier.background(if (active) colors.surfaceVariant else Color.Transparent, CircleShape)
             .padding(horizontal = 13.dp, vertical = 8.dp),
@@ -260,14 +261,25 @@ private fun Choice(label: String, active: Boolean, click: () -> Unit) {
 
 @Composable
 private fun InsightRow(item: Item, detail: String, value: String, click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = click)
-        .padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        PieceArt(item, Modifier.size(54.dp).clip(RoundedCornerShape(13.dp)))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold)
-            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    val fontScale = LocalDensity.current.fontScale
+    Column {
+        BoxWithConstraints(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = click)
+            .padding(vertical = 10.dp)) {
+            val stackValue = maxWidth / fontScale < 280.dp || value.length > 11
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PieceArt(item, Modifier.size(50.dp).clip(RoundedCornerShape(5.dp)))
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold)
+                    Text(detail, color = quiet, fontSize = 13.sp)
+                    if (stackValue && value.isNotEmpty()) Text(value, color = palette.primary,
+                        fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (!stackValue && value.isNotEmpty()) Text(value, color = palette.primary,
+                    fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,Modifier.size(18.dp),tint=quiet)
+            }
         }
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        HorizontalDivider(color = palette.outlineVariant)
     }
 }

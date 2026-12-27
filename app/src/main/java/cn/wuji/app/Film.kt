@@ -37,7 +37,7 @@ private val FilmInk=Color(0xff241611)
 
 @Composable
 private fun Edge(number:String, top:Boolean) {
-    Box(Modifier.fillMaxWidth().height(17.dp),contentAlignment=Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(17.dp).clearAndSetSemantics { },contentAlignment=Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val n=(size.width/17.dp.toPx()).toInt().coerceAtLeast(3)
             val step=size.width/n
@@ -71,7 +71,7 @@ fun FilmStrip(pieces:List<Item>,open:(Item)->Unit,modifier:Modifier=Modifier) {
         val h=((maxWidth-5.dp)/3).coerceIn(82.dp,142.dp)
         if (pieces.size==1) {
             val item=pieces.single()
-            Column(Modifier.fillMaxWidth().clickable {open(item)}.padding(horizontal=5.dp)) {
+            Column(Modifier.fillMaxWidth().clickable(onClickLabel = "查看${item.name}的档案") {open(item)}.padding(horizontal=5.dp)) {
                 Edge(item.frameNumber(),true)
                 Row(Modifier.height(h),verticalAlignment=Alignment.CenterVertically) {
                     PieceArt(item,Modifier.fillMaxHeight().fillMaxWidth(.45f))

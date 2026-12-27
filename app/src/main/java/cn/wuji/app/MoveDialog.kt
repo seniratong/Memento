@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -14,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
@@ -50,12 +53,14 @@ internal fun MoveDialog(
                 OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(),
                     enabled = !model.busy, singleLine = true, isError = tooLong,
                     label = { Text("新位置") }, placeholder = { Text("例如，书桌左侧抽屉") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                     trailingIcon = {
                         if (location.isNotEmpty()) IconButton({ location = "" }, enabled = !model.busy) {
                             Icon(Icons.Outlined.Close, "清空位置")
                         }
                     })
-                if (places.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (places.isNotEmpty()) LazyRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(places, key = { it }) { option ->
                         FilterChip(destination == option, { location = option; focus.clearFocus() },
                             enabled = !model.busy, label = {
@@ -65,7 +70,8 @@ internal fun MoveDialog(
                 }
                 Text(when {
                     tooLong -> "位置最多 120 个字"
-                    !allowRemoval && unchanged && destination.isNotEmpty() -> "所选藏品已在这里"
+                    unchanged && destination.isNotEmpty() -> if (allowRemoval) "物品当前已在这个位置" else "所选藏品已在这里"
+                    allowRemoval && destination.isEmpty() && !original.isNullOrBlank() -> "保存后，这件物品将显示在「未设置位置」中"
                     else -> "位置变更会自动记入足迹"
                 }, Modifier.padding(top = 12.dp), fontSize = 13.sp, color = if (tooLong) palette.error else quiet)
             }

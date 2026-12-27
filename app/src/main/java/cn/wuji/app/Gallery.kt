@@ -2,6 +2,9 @@ package cn.wuji.app
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -186,39 +189,44 @@ fun Brand() {
 @Composable
 fun Dock(tab:Int, go:(Int)->Unit, add:()->Unit) {
     val labels=listOf("相册","藏品","回看","我的")
-    Row(Modifier.fillMaxWidth().background(Espresso).heightIn(min=65.dp).padding(vertical=3.dp),
+    Row(Modifier.fillMaxWidth().background(Espresso).selectableGroup().heightIn(min=65.dp).padding(vertical=3.dp),
         verticalAlignment=Alignment.CenterVertically) {
         labels.forEachIndexed { i,label ->
             if(i==2) Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
                 ShutterKey(add)
             }
             val active = i==tab
-            val ink = if(active) Amber else Print
-            Column(Modifier.weight(1f).clickable(role=Role.Tab) {go(i)}
-                .semantics {selected=active}.padding(vertical=5.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Canvas(Modifier.size(23.dp)) {
-                    scale(size.width/24,size.height/24,Offset.Zero) {
-                        val pen=Stroke(if(active)1.8f else 1.55f,cap=StrokeCap.Round,join=StrokeJoin.Round)
-                        fun line(x:Float,y:Float,x2:Float,y2:Float) =
-                            drawLine(ink,Offset(x,y),Offset(x2,y2),pen.width,StrokeCap.Round)
-                        when(i) {
-                            0 -> {
-                                drawRoundRect(ink,Offset(2f,3f),Size(20f,17.5f),CornerRadius(1.8f),style=pen)
-                                drawCircle(ink,1.7f,Offset(8f,8f))
-                                drawPath(Path().apply { moveTo(2f,18f);lineTo(8f,13f);lineTo(11f,15.5f);lineTo(16f,10f);lineTo(22f,16f) },ink,style=pen)
-                            }
-                            1 -> {
-                                drawRoundRect(ink,Offset(2f,8f),Size(20f,13f),CornerRadius(2f),style=pen)
-                                line(4f,5f,20f,5f);line(6f,2f,18f,2f);line(9f,12f,15f,12f)
-                            }
-                            2 -> {
-                                drawArc(ink,193f,310f,false,Offset(2.5f,2.5f),Size(19f,19f),style=pen)
-                                line(2f,5f,2f,10f);line(2f,10f,7f,10f);line(12f,6f,12f,12f);line(12f,12f,16f,14f)
-                            }
-                            3 -> {
-                                drawCircle(ink,4.5f,Offset(12f,6.8f),style=pen)
-                                drawArc(ink,180f,180f,false,Offset(3f,13f),Size(18f,16f),style=pen)
-                                line(3f,21f,21f,21f)
+            val ink = if(active) Amber else Print.copy(alpha=.84f)
+            Column(Modifier.weight(1f).selectable(selected=active, role=Role.Tab) {go(i)}
+                .heightIn(min=52.dp).padding(vertical=3.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.Center) {
+                Box(Modifier.size(44.dp,28.dp).background(
+                    if(active) Amber.copy(alpha=.13f) else Color.Transparent,CircleShape
+                ),contentAlignment=Alignment.Center) {
+                    Canvas(Modifier.size(22.dp)) {
+                        scale(size.width/24,size.height/24,Offset.Zero) {
+                            val pen=Stroke(if(active)1.8f else 1.55f,cap=StrokeCap.Round,join=StrokeJoin.Round)
+                            fun line(x:Float,y:Float,x2:Float,y2:Float) =
+                                drawLine(ink,Offset(x,y),Offset(x2,y2),pen.width,StrokeCap.Round)
+                            when(i) {
+                                0 -> {
+                                    drawRoundRect(ink,Offset(2f,3f),Size(20f,17.5f),CornerRadius(1.8f),style=pen)
+                                    drawCircle(ink,1.7f,Offset(8f,8f))
+                                    drawPath(Path().apply { moveTo(2f,18f);lineTo(8f,13f);lineTo(11f,15.5f);lineTo(16f,10f);lineTo(22f,16f) },ink,style=pen)
+                                }
+                                1 -> {
+                                    drawRoundRect(ink,Offset(2f,8f),Size(20f,13f),CornerRadius(2f),style=pen)
+                                    line(4f,5f,20f,5f);line(6f,2f,18f,2f);line(9f,12f,15f,12f)
+                                }
+                                2 -> {
+                                    drawArc(ink,193f,310f,false,Offset(2.5f,2.5f),Size(19f,19f),style=pen)
+                                    line(2f,5f,2f,10f);line(2f,10f,7f,10f);line(12f,6f,12f,12f);line(12f,12f,16f,14f)
+                                }
+                                3 -> {
+                                    drawCircle(ink,4.5f,Offset(12f,6.8f),style=pen)
+                                    drawArc(ink,180f,180f,false,Offset(3f,13f),Size(18f,16f),style=pen)
+                                    line(3f,21f,21f,21f)
+                                }
                             }
                         }
                     }

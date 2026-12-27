@@ -3,10 +3,14 @@ package cn.wuji.app
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Brush
@@ -42,11 +46,10 @@ fun Settings(model:Museum,stats:()->Unit,library:()->Unit) {
         Text("我的相册",fontSize=34.sp,fontFamily=AlbumSerif,fontWeight=FontWeight.Black,modifier=Modifier.padding(vertical=18.dp))
         val active = remember(model.items) { model.items.filterNot {it.archived} }
         val covers = remember(active,model.coverId) { albumOrder(active,model.coverId).take(2) }
-        val shown = covers.ifEmpty { samples(0L).take(2) }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .background(Brush.linearGradient(listOf(Color(0xff503323), Espresso)))
             .fiber(.8f).padding(horizontal=18.dp)) {
-            Row(Modifier.fillMaxWidth().clickable(onClick=library).padding(vertical=17.dp),
+            Row(Modifier.fillMaxWidth().clickable(role=Role.Button,onClickLabel="查看藏品",onClick=library).padding(vertical=17.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Memento",fontSize=27.sp,fontStyle=FontStyle.Italic,
@@ -55,12 +58,20 @@ fun Settings(model:Museum,stats:()->Unit,library:()->Unit) {
                     Text("${active.size} 件藏品",fontSize=23.sp,fontFamily=AlbumSerif,color=Print)
                     Text("已归档 ${model.items.size-active.size} 件",fontSize=13.sp,color=Color(0xffe7caae))
                 }
-                Box(Modifier.size(114.dp,102.dp),contentAlignment=Alignment.CenterEnd) {
-                    for (i in shown.indices.reversed()) {
+                Box(Modifier.size(114.dp,102.dp).clearAndSetSemantics {},
+                    contentAlignment=Alignment.CenterEnd) {
+                    if(covers.isEmpty()) {
+                        Box(Modifier.rotate(6f).size(76.dp,88.dp).background(Print)
+                            .padding(5.dp).padding(bottom=10.dp)
+                            .border(1.dp,Espresso.copy(alpha=.28f)),contentAlignment=Alignment.Center) {
+                            Text("物迹",fontFamily=AlbumSerif,fontSize=20.sp,color=Espresso.copy(alpha=.55f))
+                        }
+                    }
+                    for (i in covers.indices.reversed()) {
                         Box(Modifier.offset(x=if(i==0) (-6).dp else (-26).dp)
                             .rotate(if(i==0) 8f else -11f).size(78.dp,90.dp)
                             .shadow(5.dp).background(Print).padding(5.dp).padding(bottom=9.dp)) {
-                            PieceArt(shown[i],Modifier.fillMaxSize())
+                            PieceArt(covers[i],Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -69,16 +80,16 @@ fun Settings(model:Museum,stats:()->Unit,library:()->Unit) {
             Row(Modifier.fillMaxWidth().clickable(onClick=stats).heightIn(min=53.dp),
                 verticalAlignment=Alignment.CenterVertically) {
                 Text("费用与统计",fontFamily=AlbumSerif,fontSize=16.sp,color=Print,modifier=Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,"查看费用与统计",tint=Amber)
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight,null,tint=Amber)
             }
         }
         Spacer(Modifier.height(24.dp))
         Text("外观",fontSize=18.sp,fontFamily=AlbumSerif,fontWeight=FontWeight.SemiBold)
-        Row(Modifier.padding(top=14.dp).fillMaxWidth().background(palette.surfaceVariant,RoundedCornerShape(6.dp)).padding(4.dp)){
+        Row(Modifier.padding(top=12.dp).fillMaxWidth().selectableGroup().background(palette.surfaceVariant,RoundedCornerShape(6.dp)).padding(4.dp)){
             listOf("跟随系统","浅色","深色").forEachIndexed { i,label ->
                 val selected=i==model.theme
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).background(if(selected) paper else Color.Transparent)
-                    .clickable {model.applyTheme(i)}.heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                    .selectable(selected=selected,role=Role.RadioButton) {model.applyTheme(i)}.heightIn(min=48.dp),contentAlignment=Alignment.Center) {
                     Text(label,fontSize=14.sp,color=if(selected)palette.primary else quiet,fontWeight=if(selected)FontWeight.Bold else FontWeight.Normal)
                 }
             }

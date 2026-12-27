@@ -136,8 +136,9 @@ internal fun LocalPhotos(reload: Int, close: () -> Unit, select: (Uri) -> Unit,
                         Text(folder?.name ?: if (access == PhotoAccess.Selected) "已授权照片" else "全部照片",
                             Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             fontFamily = AlbumSerif, fontSize = 16.sp)
-                        if (photos != null) Text("  ${visible.size}", color = quiet, fontFamily = AlbumMono)
-                        Icon(Icons.Outlined.KeyboardArrowDown, "切换相册")
+                        if (photos != null) Text("${visible.size} 张", Modifier.padding(start = 6.dp),
+                            color = quiet, fontSize = 14.sp)
+                        if (albums.isNotEmpty()) Icon(Icons.Outlined.KeyboardArrowDown, "切换相册")
                     }
                     if (access == PhotoAccess.Selected) TextButton(reselect) { Text("管理授权") }
                 }
@@ -147,8 +148,14 @@ internal fun LocalPhotos(reload: Int, close: () -> Unit, select: (Uri) -> Unit,
                         .padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (access == PhotoAccess.None) "未授权本地照片" else "暂时没有可读取的照片",
                             fontFamily = AlbumSerif, fontSize = 18.sp)
-                        TextButton({ resumed++ }) { Text("重新读取") }
-                        TextButton(settings) { Text("应用权限设置") }
+                        Spacer(Modifier.height(14.dp))
+                        if (access == PhotoAccess.None) {
+                            OutlinedButton(settings) { Text("应用权限设置") }
+                            TextButton({ resumed++ }) { Text("重新读取") }
+                        } else {
+                            OutlinedButton({ resumed++ }) { Text("重新读取") }
+                            TextButton(settings) { Text("应用权限设置") }
+                        }
                     }
                     else -> key(folder, reload, resumed) {
                         LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.weight(1f),

@@ -66,20 +66,20 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
         // A memory can predate the day the item was entered into the album.
         (moments + origin).sortedByDescending { it.day }
     }
-    val rule = palette.onSurface.copy(alpha = .48f)
+    val rule = palette.outline.copy(alpha = .45f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 66.dp), contentAlignment = Alignment.Center) {
-            IconButton(back, Modifier.align(Alignment.CenterStart)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", Modifier.size(26.dp))
             }
-            Text(if(demo) "示例档案" else if (item.archived) "已归档" else "物品档案", Modifier.padding(horizontal = 64.dp),
+            Text(if(demo) "示例档案" else if (item.archived) "已归档" else "物品档案", Modifier.weight(1f).padding(horizontal = 6.dp),
                 fontFamily = AlbumSerif, fontSize = 21.sp, fontWeight = FontWeight.Bold)
             if (demo) {
-                TextButton(edit, Modifier.align(Alignment.CenterEnd),contentPadding=PaddingValues(4.dp)) {
+                TextButton(edit, contentPadding=PaddingValues(horizontal = 8.dp)) {
                     Text("按此收录",fontFamily=AlbumSerif,fontSize=15.sp)
                 }
             } else {
-                TextButton(edit, Modifier.align(Alignment.CenterEnd), contentPadding = PaddingValues(4.dp)) {
+                TextButton(edit, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text("编辑", fontFamily = AlbumSerif, fontSize = 17.sp, color = palette.onSurface)
                 }
             }
@@ -96,12 +96,16 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
                     item.name.length <= 12 -> 33
                     else -> 26
                 }
-                Text(item.name, Modifier.padding(top = 16.dp, bottom = 14.dp),
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(item.category, Modifier.weight(1f), fontFamily = AlbumSerif,
+                        color = quiet, fontSize = 14.sp)
+                    Text("NO. ${item.frameNumber()}", fontFamily = AlbumMono, color = quiet, fontSize = 13.sp)
+                }
+                Text(item.name, Modifier.padding(top = 3.dp, bottom = 14.dp),
                     fontFamily = AlbumSerif, fontWeight = FontWeight.Black,
                     fontSize = titleSize.sp, lineHeight = (titleSize + 8).sp)
                 HorizontalDivider(color = rule)
                 ItemCosts(item, today)
-                HorizontalDivider(color = rule)
                 if (!demo && (item.cents == null || item.heldDays(today) == null)) {
                     TextButton(edit) {
                         val missing = when {
@@ -111,7 +115,7 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
                         }
                         Text("补充$missing，查看日均成本")
                     }
-                } else Spacer(Modifier.height(16.dp))
+                }
 
                 HorizontalDivider(color = rule)
                 Row(Modifier.fillMaxWidth().clickable(enabled = !demo) {
@@ -120,7 +124,7 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, Modifier.size(28.dp), tint = palette.primary)
                     Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                        Text("存放位置", fontFamily = AlbumSerif, fontSize = 14.sp)
+                        Text("存放位置", fontFamily = AlbumSerif, fontSize = 14.sp, color = quiet)
                         Text(item.place.ifBlank { "未设置位置" }, fontFamily = AlbumSerif,
                             fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                     }
@@ -149,19 +153,18 @@ fun Detail(model: Museum, item: Item, today: Long, back: () -> Unit, edit: () ->
             }
             item {
                 HorizontalDivider(color = rule)
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(item.category, Modifier.weight(1f), fontFamily = AlbumSerif, color = quiet)
-                    if (!demo && !item.archived) {
-                        val isCover = model.coverId == item.id
+                if (!demo && !item.archived) {
+                    val isCover = model.coverId == item.id
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton({ model.setCover(if (isCover) 0L else item.id) }) {
                             Text(if (isCover) "取消封面" else "设为封面", fontFamily = AlbumSerif)
                         }
                     }
-                    Text("NO. ${item.frameNumber()}", fontFamily = AlbumMono, color = quiet)
                 }
-                if (item.note.isNotBlank()) Text(item.note, fontFamily = AlbumSerif,
-                    fontSize = 16.sp, lineHeight = 26.sp)
+                if (item.note.isNotBlank()) {
+                    Text("备注", Modifier.padding(top = 10.dp, bottom = 3.dp), color = quiet, fontSize = 14.sp)
+                    Text(item.note, fontFamily = AlbumSerif, fontSize = 16.sp, lineHeight = 26.sp)
+                }
                 Button({ action = "card" }, Modifier.fillMaxWidth().padding(top = 16.dp)
                     .heightIn(min = 52.dp), shape = RoundedCornerShape(6.dp)) {
                     Text("生成收藏卡", fontFamily = AlbumSerif, fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -254,12 +257,12 @@ private fun ItemCosts(item: Item, today: Long) {
         maxOf(price.length, daily.length) > 8
     @Composable fun Stat(label: String, value: String, modifier: Modifier) {
         Column(modifier.padding(horizontal = 8.dp)) {
-            Text(label, fontFamily = AlbumSerif, fontSize = 14.sp)
+            Text(label, fontFamily = AlbumSerif, fontSize = 14.sp, color = quiet)
             Text(value, fontFamily = AlbumSerif, fontWeight = FontWeight.SemiBold,
                 fontSize = if (value.length > 9) 16.sp else 20.sp, lineHeight = 26.sp)
         }
     }
-    val rule = palette.onSurface.copy(alpha = .48f)
+    val rule = palette.outline.copy(alpha = .45f)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 10.dp)) {
         Stat("购入价格", price, Modifier.weight(1.1f))
         VerticalDivider(color = rule)
